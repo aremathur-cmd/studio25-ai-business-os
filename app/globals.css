@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --color-charcoal: #242424;
+  --color-gold: #b49a70;
+  --color-gold-soft: #ede4d3;
+  --color-ivory: #faf7f0;
+  --color-emerald: #438c7b;
+  --color-emerald-soft: #dcebe6;
+  --color-rose: #b5524a;
+  --color-rose-soft: #f5dfdc;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif;
+}
+
+html, body {
+  background: var(--color-ivory);
+  color: var(--color-charcoal);
+}
+
+.brand-mark {
+  font-family: var(--font-serif);
+  letter-spacing: 0.35em;
+}
+
+@utility card {
+  @apply rounded-2xl border border-black/5 bg-white shadow-sm;
+}
+
+@utility field {
+  @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base outline-none focus:border-gold focus:ring-2 focus:ring-gold/30;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition disabled:opacity-50;
+}
+@utility btn-primary { @apply btn bg-charcoal text-ivory hover:bg-black; }
+@utility btn-approve { @apply btn bg-emerald text-white hover:brightness-95; }
+@utility btn-reject  { @apply btn border border-rose/40 text-rose hover:bg-rose-soft; }

@@ -1,0 +1,45 @@
+const TZ = "Asia/Kolkata";
+
+const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+
+export function formatINR(value: number | string | null | undefined): string {
+  return inr.format(Number(value ?? 0));
+}
+
+/** ₹1.85L / ₹42.65L / ₹1.2Cr style, as used in Indian business reporting. */
+export function formatLakh(value: number | string | null | undefined): string {
+  const v = Number(value ?? 0);
+  if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
+  if (Math.abs(v) >= 1e5) return `₹${(v / 1e5).toFixed(2)}L`;
+  return formatINR(v);
+}
+
+function istYmd(d: Date = new Date()): [string, string, string] {
+  const s = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const [y, m, day] = s.split("-");
+  return [y, m, day];
+}
+
+/** Midnight today in India, as an ISO timestamp with offset. */
+export function istStartOfDay(d: Date = new Date()): string {
+  const [y, m, day] = istYmd(d);
+  return `${y}-${m}-${day}T00:00:00+05:30`;
+}
+
+/** First day of the current month in India. */
+export function istStartOfMonth(d: Date = new Date()): string {
+  const [y, m] = istYmd(d);
+  return `${y}-${m}-01T00:00:00+05:30`;
+}
+
+export function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date(iso));
+}
+
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: TZ, day: "2-digit", month: "short" }).format(new Date(iso));
+}
+
+export function formatMonth(isoDate: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "short", year: "2-digit" }).format(new Date(isoDate));
+}
