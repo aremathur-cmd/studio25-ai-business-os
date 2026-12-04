@@ -1,5 +1,24 @@
 import Link from "next/link";
-import { ROLE_LABEL, type UserContext } from "@/lib/auth/context";
+import { ROLE_LABEL, type AppRole, type UserContext } from "@/lib/auth/context";
+import { NavLinks } from "@/components/ui/NavLinks";
+
+const NAV: Record<AppRole, { href: string; label: string }[]> = {
+  owner: [
+    { href: "/owner/dashboard", label: "Command centre" },
+    { href: "/owner/day-end", label: "Day-end approvals" },
+    { href: "/manager/dashboard", label: "Branch floor" },
+    { href: "/manager/billing", label: "Billing" },
+    { href: "/manager/day-end", label: "Close a day" },
+  ],
+  manager: [
+    { href: "/manager/dashboard", label: "Approvals" },
+    { href: "/manager/billing", label: "Billing & payments" },
+    { href: "/manager/day-end", label: "Day-end" },
+  ],
+  accountant: [{ href: "/accountant/dashboard", label: "Finance" }],
+  employee: [{ href: "/employee/dashboard", label: "My day" }],
+  receptionist: [{ href: "/employee/dashboard", label: "My day" }],
+};
 
 export function AppShell({
   ctx,
@@ -30,6 +49,7 @@ export function AppShell({
             </form>
           </div>
         </div>
+        {NAV[ctx.role].length > 1 && <NavLinks links={NAV[ctx.role]} />}
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">
         <div className="mb-6">

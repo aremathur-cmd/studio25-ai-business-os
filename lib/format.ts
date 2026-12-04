@@ -43,3 +43,15 @@ export function formatDate(iso: string): string {
 export function formatMonth(isoDate: string): string {
   return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "short", year: "2-digit" }).format(new Date(isoDate));
 }
+
+/** Today's date in India as YYYY-MM-DD, optionally shifted by whole days. */
+export function istDate(offsetDays = 0): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** "Thu, 3 Dec" for a YYYY-MM-DD business date. */
+export function formatBusinessDate(ymd: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(`${ymd}T00:00:00Z`));
+}

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BranchSwitcher } from "@/components/ui/BranchSwitcher";
 import { AppShell } from "@/components/ui/AppShell";
 import { StatCard } from "@/components/ui/StatCard";
 import { ReviewEntryForm } from "@/components/forms/ReviewEntryForm";
@@ -76,16 +76,7 @@ export default async function ManagerDashboard({ searchParams }: { searchParams:
 
   return (
     <AppShell ctx={ctx} title={branch.name} subtitle={`Branch operations · ${branch.code}`}>
-      {ctx.branches.length > 1 && (
-        <nav className="mb-5 flex flex-wrap gap-2">
-          {ctx.branches.map((b) => (
-            <Link key={b.id} href={`/manager/dashboard?branch=${b.code}`}
-              className={`rounded-full px-3 py-1 text-xs ${b.id === branch.id ? "bg-charcoal text-ivory" : "bg-white border border-black/10"}`}>
-              {b.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      <BranchSwitcher branches={ctx.branches} current={branch} basePath="/manager/dashboard" />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Today approved" value={formatINR(day?.approved_revenue)} hint={`${day?.approved_count ?? 0} services`} tone="emerald" />
@@ -98,7 +89,7 @@ export default async function ManagerDashboard({ searchParams }: { searchParams:
       <section className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="card p-5 lg:col-span-2">
           <h2 className="mb-1 text-lg font-semibold">Service approvals</h2>
-          <p className="mb-4 text-xs text-charcoal/50">Adjust the charge for any discount, then approve. Approved entries are locked.</p>
+          <p className="mb-4 text-xs text-charcoal/50">Adjust the charge for any discount, then approve. Approved services move to Billing.</p>
           {pending.length === 0 ? (
             <p className="text-sm text-charcoal/60">Nothing waiting for approval.</p>
           ) : (

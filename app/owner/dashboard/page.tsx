@@ -5,7 +5,7 @@ import { BranchBars, BranchTable, type BranchSummaryRow } from "@/components/das
 import { MonthlyTrend, type MonthlyRow } from "@/components/dashboards/MonthlyTrend";
 import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
-import { formatINR, formatLakh, istStartOfMonth } from "@/lib/format";
+import { formatINR, formatLakh, istDate, istStartOfMonth } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +14,16 @@ export default async function OwnerDashboard() {
   const supabase = await createClient();
   const now = new Date().toISOString();
 
-  const [{ data: summaryData }, { data: trendData }] = await Promise.all([
+  const [{ data: summaryData }, { data: trendData }, { data: collectData }, { count: waitingDayEnds }] = await Promise.all([
     supabase.rpc("branch_summary", { p_from: istStartOfMonth(), p_to: now }),
     supabase.rpc("monthly_revenue", { p_months: 6 }),
+    supabase.rpc("collections_summary", { p_from: istStartOfMonth().slice(0, 10), p_to: istDate() }),
+    supabase.from("daily_closings").select("id", { count: "exact", head: true }).eq("status", "submitted"),
   ]);
+  const collections = (collectData ?? []) as { method: string; status: string; amount: number }[];
+  const collected = (m: string) =>
+    collections.filter((c) => c.method === m && c.status !== "exception").reduce((s, c) => s + Number(c.amount), 0);
+  const unverified = collections.filter((c) => c.status === "pending").reduce((s, c) => s + Number(c.amount), 0);
 
   const rows = (summaryData ?? []) as BranchSummaryRow[];
   const trend = (trendData ?? []) as MonthlyRow[];
@@ -34,6 +40,15 @@ export default async function OwnerDashboard() {
         <StatCard label="Services delivered" value={services.toLocaleString("en-IN")} />
         <StatCard label="Average ticket" value={formatINR(services ? revenue / services : 0)} />
         <StatCard label="Awaiting approval" value={String(pendingCount)} hint={formatINR(pendingValue)} tone="emerald" />
+      </section>
+
+      <section className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Cash collected" value={formatLakh(collected("cash"))} hint="Month to date" />
+        <StatCard label="UPI + card collected" value={formatLakh(collected("upi") + collected("card"))} hint={`${formatINR(unverified)} not yet verified`} />
+        <Link href="/owner/day-end" className="block">
+          <StatCard label="Day-ends to approve" value={String(waitingDayEnds ?? 0)} hint="Open approvals →" tone={waitingDayEnds ? "gold" : "default"} />
+        </Link>
+        <StatCard label="Collection rate" value={`${revenue ? Math.round(((collected("cash") + collected("upi") + collected("card")) / revenue) * 100) : 0}%`} hint="Collected ÷ approved revenue" />
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-5">
@@ -63,7 +78,7 @@ export default async function OwnerDashboard() {
       </section>
 
       <p className="mt-6 text-xs text-charcoal/45">
-        Payroll, material cost and operating contribution appear here once the inventory (Phase 3) and payroll (Phase 4) modules are live.
+        Payroll, material cost and operating contribution appear here once the inventory and payroll modules are live.
       </p>
     </AppShell>
   );

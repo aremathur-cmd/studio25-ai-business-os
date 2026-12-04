@@ -1,7 +1,11 @@
-# Studio 25 AI Business OS — Phase 1
+# Studio 25 AI Business OS
 
-Mobile-first salon ERP for Studio 25 Salons. Phase 1 delivers the foundation and the first
-complete workflow: **employee logs a service → manager approves → owner sees it in branch reporting.**
+Mobile-first salon ERP for Studio 25 Salons.
+
+- **Phase 1:** employee logs a service → manager approves → owner sees it in branch reporting.
+- **Phase 2:** approved services → consolidated invoice → cash / UPI / card payments (split payments,
+  duplicate UTR/RRN rejected) → payment verification → manager day-end with cash count → owner approves
+  and the day is locked.
 
 > Demo environment. Every name, phone number, price and transaction in the seed is synthetic.
 > Do not load real customer, bank or payroll data into this project.
@@ -79,11 +83,25 @@ scripts/create-demo-users.mjs
 - Salary data is not in Phase 1 tables; payroll arrives in Phase 4 with stricter access.
 
 ## Known Phase 1 limits
-- No invoice, payment or day-end yet (Phase 2), so "revenue" means approved service value.
 - No receptionist screen: customers come from the seed. The receptionist role exists in the database.
 - All staff can look up customers by mobile number, so they can log services. Tighten in the CRM phase.
 - Branch details and Sector 137 are placeholders; verify against studio25salons.com before production.
 
-## Next: Phase 2
-Customer visits → consolidated invoice → payment recording (cash / UPI / card, split payments)
-→ duplicate-UTR rejection → manager day-end submission → owner approval and lock.
+## Phase 2 — billing, payments and day-end
+| Screen | Who | What it does |
+|---|---|---|
+| Billing & payments | Manager, owner | Raise one invoice per customer visit from approved services, record cash / UPI / card payments, verify UPI and card references |
+| Day-end | Manager, owner | Shows the day's figures; blocks submission while services are unapproved or unbilled; records physical cash count and variance |
+| Day-end approvals | Owner | Approve and lock, or return with a reason |
+
+Database rules (all in `supabase/migrations/20261204000003_billing_dayend.sql`):
+- Every write goes through a function that checks role, branch and the day lock, and writes `audit_logs`.
+- A UTR / RRN can be used once across all branches (case and spaces ignored).
+- A payment can never exceed what is outstanding; an exception puts the amount back as due.
+- After the owner approves a day, no services, invoices, approvals or payment exceptions can change it.
+
+Demo history: run `supabase/seed_phase2.sql` once after the migration. Days older than two days are
+closed and approved; the last two days stay open so the full flow can be tried.
+
+## Next: Phase 3
+Inventory and service bill of materials, Gmail payment matching, and the accounting ledger.
