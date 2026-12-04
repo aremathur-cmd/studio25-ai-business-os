@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { reviewEntry, type ReviewState } from "@/app/manager/dashboard/actions";
+import { reviewEntry, type ReviewState } from "@/app/manager/approvals/actions";
 
 export function ReviewEntryForm({ entryId, proposed }: { entryId: string; proposed: number }) {
   const [state, action, pending] = useActionState<ReviewState, FormData>(reviewEntry, {});

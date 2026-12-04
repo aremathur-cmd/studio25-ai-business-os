@@ -2,6 +2,7 @@ const STYLES: Record<string, string> = {
   pending: "bg-gold-soft text-[#7a6440]",
   approved: "bg-emerald-soft text-emerald",
   rejected: "bg-rose-soft text-rose",
+  billed: "bg-charcoal/10 text-charcoal",
 };
 
 export function StatusBadge({ status }: { status: string }) {

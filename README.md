@@ -1,107 +1,59 @@
 # Studio 25 AI Business OS
 
-Mobile-first salon ERP for Studio 25 Salons.
+AI-enabled, multi-branch salon ERP for Studio 25 Salons — built to the master blueprint in
+[`docs/blueprint.md`](docs/blueprint.md).
 
-- **Phase 1:** employee logs a service → manager approves → owner sees it in branch reporting.
-- **Phase 2:** approved services → consolidated invoice → cash / UPI / card payments (split payments,
-  duplicate UTR/RRN rejected) → payment verification → manager day-end with cash count → owner approves
-  and the day is locked.
-
-> Demo environment. Every name, phone number, price and transaction in the seed is synthetic.
+> Demo environment. Every name, phone number, price, salary and transaction in the seed data is synthetic.
 > Do not load real customer, bank or payroll data into this project.
 
-## What's in Phase 1
+**Live:** https://studio25-ai-business-os.vercel.app · Stack: Next.js 15 · TypeScript · Tailwind · Supabase · Vercel · n8n
 
-| Area | Delivered |
-|---|---|
-| Database | Organisation, 4 branches, 9 designations, 48 employees, 48 services in 9 categories, 2,500 customers, ~20,000 service entries over 6 months, today's pending queue |
-| Security | Row-level security on every table. Employees see only their own records, managers only their branch, owner and accountant see all. Approvals can only happen through a controlled database function, which writes an audit log |
-| Employee portal | Today / month stats, log a completed service (customer mobile + service + charge), status of own entries |
-| Manager portal | Approval queue with discount adjustment and mandatory reject reason, team performance today, month KPIs |
-| Owner command centre | Month-to-date revenue, average ticket, pending approvals, branch comparison, 6-month trend, drill-down to any branch queue |
-| Accountant | Read-only revenue by branch |
-
-Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Supabase (Postgres + Auth), Vercel.
-
-## Setup (about 20 minutes)
-
-### 1. Supabase project
-1. Create project `studio25-demo` (region: Mumbai if offered). Save the database password in a password manager.
-2. **SQL Editor → New query** → paste and **Run** each file in `supabase/migrations/`, in order (`…0001_foundation.sql`, then `…0002_private_helpers.sql`).
-3. New query → paste all of `supabase/seed.sql` → **Run** (takes a few seconds).
-4. **Project Settings → API keys**: copy the Project URL, the **publishable** key, and the **secret** key.
-
-### 2. Local app
-```bash
-git clone https://github.com/YOUR-USERNAME/studio25-ai-business-os.git
-cd studio25-ai-business-os
-# copy the files from this package into the folder, then:
-npm install
-cp .env.example .env.local      # fill in URL, publishable key, secret key, DEMO_PASSWORD
-npm run demo:users              # creates the demo logins below
-npm run dev                     # http://localhost:3000
-```
-
-### 3. Demo logins (password = your `DEMO_PASSWORD`)
-| Email | Sees |
-|---|---|
-| owner@studio25.demo | Owner command centre, all branches |
-| manager.s119@studio25.demo | Gaur Grandeur, Sector 119 approvals |
-| manager.s51@studio25.demo, manager.ace@…, manager.s137@… | Their own branch |
-| arjun@studio25.demo | Arjun Mehta, Senior Hair Stylist, Sector 119 |
-| accountant@studio25.demo | Read-only finance view |
-
-**Try the workflow:** sign in as Arjun → log *Global hair colour* for customer mobile `7100003571`
-→ sign in as manager.s119 → approve it with a discount → sign in as owner → see it in the numbers.
-
-### 4. Deploy to Vercel
-Import the GitHub repo at vercel.com/new and add **only** these environment variables:
-`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `APP_MODE=demo`.
-Never add `SUPABASE_SECRET_KEY` to Vercel — it is only for the demo-user script on your computer.
-
-## Project structure
-```
-app/
-  login/                 sign-in page and server action
-  employee/dashboard/    service logging
-  manager/dashboard/     approvals and team view
-  owner/dashboard/       consolidated reporting
-  accountant/dashboard/  read-only finance
-components/              shell, stat cards, forms, charts
-lib/auth/context.ts      loads role + branch access; requireRole() page guard
-lib/supabase/            browser-safe server client and session middleware
-supabase/migrations/     schema, security rules, approval and reporting functions
-supabase/seed.sql        synthetic demo data
-scripts/create-demo-users.mjs
-```
-
-## Design rules carried from the blueprint
-- Money is `numeric(12,2)`; never floating point.
-- Permissions are enforced in the database, not by hiding menu items.
-- Service entries are created as `pending`; there is no direct update path. Review happens only via `review_service_entry()`, which checks role and branch, locks the row, and writes `audit_logs`.
-- Dates and months are calculated in Asia/Kolkata.
-- Salary data is not in Phase 1 tables; payroll arrives in Phase 4 with stricter access.
-
-## Known Phase 1 limits
-- No receptionist screen: customers come from the seed. The receptionist role exists in the database.
-- All staff can look up customers by mobile number, so they can log services. Tighten in the CRM phase.
-- Branch details and Sector 137 are placeholders; verify against studio25salons.com before production.
-
-## Phase 2 — billing, payments and day-end
-| Screen | Who | What it does |
+## Where we are (blueprint section 21)
+| Milestone | Scope | Status |
 |---|---|---|
-| Billing & payments | Manager, owner | Raise one invoice per customer visit from approved services, record cash / UPI / card payments, verify UPI and card references |
-| Day-end | Manager, owner | Shows the day's figures; blocks submission while services are unapproved or unbilled; records physical cash count and variance |
-| Day-end approvals | Owner | Approve and lock, or return with a reason |
+| 1 · Foundation | GitHub, Next.js, Vercel, Supabase, login, navigation | ✅ |
+| 2 · Salon operations | Customer visits, service logging, approvals, invoices, payments, day-end | ✅ |
+| 3 · Inventory and financial control | Stock ledger, BOM, procurement, Gmail verification | ⏭ Next |
+| 4 · HR and payroll | Attendance, salary structures, incentives, payroll | Compensation master live |
+| 5 · Accounting and CRM | Ledgers, memberships, customer passport, reports | Planned |
+| 6 · Marketing and intelligence | Website, campaigns, Meta, Google, competitors | Planned |
+| 7 · Training and MIRA | Academy, AI tools, ElevenLabs voice | Planned |
+| 8 · Validation and rollout | Testing, security, data migration, branch pilot | Planned |
 
-Database rules (all in `supabase/migrations/20261204000003_billing_dayend.sql`):
-- Every write goes through a function that checks role, branch and the day lock, and writes `audit_logs`.
-- A UTR / RRN can be used once across all branches (case and spaces ignored).
-- A payment can never exceed what is outstanding; an exception puts the amount back as due.
-- After the owner approves a day, no services, invoices, approvals or payment exceptions can change it.
+All ten operating systems appear in the app's menu; modules not yet built show their scope and milestone.
+Progress against the 20 acceptance items: [`docs/acceptance-checklist.md`](docs/acceptance-checklist.md) (9 done, 1 partial).
 
-Demo history: run `supabase/seed_phase2.sql` once after the migration. Days older than two days are
-closed and approved; the last two days stay open so the full flow can be tried.
+## Structure
+See [`docs/architecture.md`](docs/architecture.md) for the folder map, write path and API conventions.
 
-## Next: Phase 3
-Inventory and service bill of materials, Gmail payment matching, and the accounting ledger.
+```
+app/            employee · manager · owner · accountant screens, and api/ (section 18 endpoints)
+components/     ui · dashboards · charts · forms · mira
+lib/            modules (10-OS registry) · operations · payments · permissions · payroll · accounting · inventory · integrations · supabase · auth
+supabase/       migrations (run in order) · seed.sql · seed_phase2.sql · seed_milestone2.sql
+n8n/workflows/  WF-01 … WF-35 as they are built
+tests/          unit · integration (database rules) · e2e
+docs/           blueprint · architecture · acceptance checklist
+```
+
+## Demo logins
+Password for all: shared separately by the owner.
+
+| Email | Role |
+|---|---|
+| owner@studio25.demo | Owner — command centre, finance, all branches |
+| manager.s119@studio25.demo (also .s51, .ace, .s137) | Branch manager |
+| arjun@studio25.demo | Senior hair stylist, Sector 119 |
+| accountant@studio25.demo | Accountant — read-only finance |
+
+## Database setup (new environment)
+Run, in order, in the Supabase SQL editor: every file in `supabase/migrations/`, then `seed.sql`,
+`seed_phase2.sql`, `seed_milestone2.sql`. Create logins with `npm run demo:users` (needs the secret key in
+`.env.local`, never in Vercel).
+
+## Tests
+```bash
+npm test                                   # unit tests
+DATABASE_URL=postgres://… npm run test:db  # 30 database rule checks; runs in a transaction and rolls back
+```
+Run database tests only against a local or throwaway copy, never production.

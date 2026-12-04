@@ -1,7 +1,7 @@
 import { AppShell } from "@/components/ui/AppShell";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { LogServiceForm, type ServiceOption } from "@/components/forms/LogServiceForm";
+import Link from "next/link";
 import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatINR, formatLakh, formatTime, istStartOfDay, istStartOfMonth } from "@/lib/format";
@@ -34,7 +34,7 @@ export default async function EmployeeDashboard() {
   const monthStart = istStartOfMonth();
   const dayStart = istStartOfDay();
 
-  const [{ data: employee }, { data: entriesData }, { data: servicesData }] = await Promise.all([
+  const [{ data: employee }, { data: entriesData }] = await Promise.all([
     supabase.from("employees").select("first_name, designations(name, service_categories)").eq("id", ctx.employeeId).maybeSingle(),
     supabase
       .from("service_entries")
@@ -42,19 +42,10 @@ export default async function EmployeeDashboard() {
       .eq("performed_by", ctx.employeeId)
       .gte("performed_at", monthStart)
       .order("performed_at", { ascending: false }),
-    supabase.from("services").select("id, name, base_price, service_categories(code, name)").eq("active", true).order("name"),
   ]);
 
   const entries = (entriesData ?? []) as unknown as Entry[];
   const designation = (employee as unknown as { designations: { name: string; service_categories: string[] } | null })?.designations;
-  const allowed = new Set(designation?.service_categories ?? []);
-
-  const services: ServiceOption[] = ((servicesData ?? []) as unknown as {
-    id: string; name: string; base_price: number; service_categories: { code: string; name: string } | null;
-  }[])
-    .filter((s) => allowed.size === 0 || allowed.has(s.service_categories?.code ?? ""))
-    .map((s) => ({ id: s.id, name: s.name, base_price: Number(s.base_price), category: s.service_categories?.name ?? "Other" }));
-
   const dayStartMs = new Date(dayStart).getTime();
   const today = entries.filter((e) => new Date(e.performed_at).getTime() >= dayStartMs && e.status !== "rejected");
   const approvedToday = today.filter((e) => e.status === "approved").reduce((s, e) => s + Number(e.approved_amount), 0);
@@ -72,13 +63,16 @@ export default async function EmployeeDashboard() {
         <StatCard label="Today's services" value={String(today.length)} />
         <StatCard label="Today approved" value={formatINR(approvedToday)} hint={pendingToday ? `${formatINR(pendingToday)} awaiting approval` : undefined} tone="emerald" />
         <StatCard label="Month approved" value={formatLakh(monthApproved)} hint={`${monthCount} services`} tone="gold" />
-        <StatCard label="Incentives" value="Phase 4" hint="Calculated once payroll rules are set" />
+        <StatCard label="Incentives" value="Milestone 4" hint="Calculated once payroll rules are set" />
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-5">
-        <div className="card p-5 lg:col-span-2">
-          <h2 className="mb-4 text-lg font-semibold">Log a completed service</h2>
-          <LogServiceForm services={services} />
+        <div className="card flex flex-col justify-between p-5 lg:col-span-2">
+          <div>
+            <h2 className="text-lg font-semibold">Finished a service?</h2>
+            <p className="mt-1 text-sm text-charcoal/60">Log it against the customer&apos;s visit so your manager can approve it.</p>
+          </div>
+          <Link href="/employee/service-entry" className="btn-primary mt-4 w-full">Log a service</Link>
         </div>
         <div className="card p-5 lg:col-span-3">
           <h2 className="mb-4 text-lg font-semibold">My services this month</h2>

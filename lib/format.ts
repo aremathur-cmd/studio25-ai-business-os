@@ -55,3 +55,18 @@ export function formatBusinessDate(ymd: string): string {
   return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" })
     .format(new Date(`${ymd}T00:00:00Z`));
 }
+
+/** First day of the month (YYYY-MM-DD) in India, `offset` months from now. */
+export function istMonthStart(offset = 0): string {
+  const [y, m] = istDate().split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + offset, 1));
+  return d.toISOString().slice(0, 10);
+}
+
+export function formatMonthYear(ymd: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${ymd}T00:00:00Z`));
+}
+
+export function formatPct(part: number, whole: number, digits = 1): string {
+  return whole ? `${((part / whole) * 100).toFixed(digits)}%` : "—";
+}

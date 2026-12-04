@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "demo:users": "node --env-file=.env.local scripts/create-demo-users.mjs"
+    "demo:users": "node --env-file=.env.local scripts/create-demo-users.mjs",
+    "test": "node --experimental-strip-types --no-warnings --test tests/unit/*.test.ts",
+    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f tests/integration/db-rules.test.sql"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -25,5 +27,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^5"
   },
-  "engines": { "node": ">=20.6" }
+  "engines": {
+    "node": ">=20.6"
+  }
 }

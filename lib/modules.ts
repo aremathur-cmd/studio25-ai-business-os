@@ -1,0 +1,244 @@
+import type { AppRole } from "@/lib/auth/context";
+
+/**
+ * The ten business operating systems from the blueprint (section 3) and
+ * every page under them (section 17). Navigation, page access and the
+ * "planned" screens are all driven from this one registry.
+ */
+
+export type ModuleStatus = "live" | "partial" | "planned";
+
+export type ModulePage = {
+  href: string;
+  label: string;
+  roles: AppRole[];
+  status: ModuleStatus;
+  milestone: number;
+  summary: string;
+  features?: string[];
+};
+
+export type OperatingSystem = {
+  code: string;
+  name: string;
+  scope: string;
+  pages: ModulePage[];
+};
+
+export const MILESTONES: Record<number, string> = {
+  1: "Foundation",
+  2: "Salon operations",
+  3: "Inventory and financial control",
+  4: "HR and payroll",
+  5: "Accounting and CRM",
+  6: "Marketing and intelligence",
+  7: "Training and MIRA",
+  8: "Validation and rollout",
+};
+
+const ALL: AppRole[] = ["owner", "manager", "employee", "accountant", "receptionist"];
+const OPS: AppRole[] = ["owner", "manager"];
+
+export const OPERATING_SYSTEMS: OperatingSystem[] = [
+  {
+    code: "OS 01",
+    name: "Salon Operations",
+    scope: "Appointments, digital salon floor, employee service logging, billing and day-end closing",
+    pages: [
+      { href: "/employee/dashboard", label: "My day", roles: ["employee", "receptionist"], status: "live", milestone: 2,
+        summary: "Today's and this month's services and business." },
+      { href: "/employee/service-entry", label: "Log a service", roles: ["employee"], status: "live", milestone: 2,
+        summary: "Record a completed service against a customer visit for manager approval." },
+      { href: "/manager/dashboard", label: "Branch dashboard", roles: OPS, status: "live", milestone: 2,
+        summary: "Today's branch performance, team and pending work." },
+      { href: "/manager/salon-floor", label: "Salon floor", roles: OPS, status: "live", milestone: 2,
+        summary: "Check customers in, see who is in the salon and what has been done.",
+        features: ["Appointment booking and chair allocation follow in Milestone 5 with the CRM"] },
+      { href: "/manager/approvals", label: "Service approvals", roles: OPS, status: "live", milestone: 2,
+        summary: "Approve service charges and discounts." },
+      { href: "/manager/billing", label: "Billing & payments", roles: OPS, status: "live", milestone: 2,
+        summary: "Consolidated invoices, cash / UPI / card payments, verification." },
+      { href: "/manager/day-end", label: "Day-end", roles: OPS, status: "live", milestone: 2,
+        summary: "Reconcile the day and submit it for owner approval." },
+    ],
+  },
+  {
+    code: "OS 02",
+    name: "Financial Control",
+    scope: "Accounting, payment verification, bank reconciliation, expenses and audit controls",
+    pages: [
+      { href: "/owner/finance", label: "Finance & day-end approvals", roles: ["owner"], status: "live", milestone: 2,
+        summary: "Approve and lock day-ends; collections and payment verification." },
+      { href: "/accountant/dashboard", label: "Finance overview", roles: ["accountant"], status: "live", milestone: 2,
+        summary: "Read-only revenue and collections by branch." },
+      { href: "/owner/finance/payment-matching", label: "Gmail payment matching", roles: ["owner", "accountant"], status: "planned", milestone: 3,
+        summary: "Match bank and merchant confirmation emails to recorded UPI and card payments.",
+        features: [
+          "Dedicated Gmail inbox read by n8n with minimum OAuth permissions",
+          "Match on UTR / RRN, exact amount, date window, beneficiary and sender authenticity",
+          "Status ladder: pending → email matched → provider verified → bank reconciled, or exception",
+          "Duplicate references rejected; Gmail is supporting evidence, not proof of settlement",
+        ] },
+      { href: "/owner/finance/ledgers", label: "Accounting ledgers", roles: ["owner", "accountant"], status: "planned", milestone: 5,
+        summary: "Double-entry books posted from locked day-ends.",
+        features: [
+          "Sales, purchase, cash, bank, expense, payroll, inventory and membership-liability ledgers",
+          "General ledger, trial balance, branch-wise and consolidated P&L, balance sheet, cash flow",
+          "GST reports and Tally / Zoho Books export",
+          "Policies to be validated by your accountant before production",
+        ] },
+    ],
+  },
+  {
+    code: "OS 03",
+    name: "Supply Chain",
+    scope: "Inventory, service consumption, procurement, suppliers and stock transfers",
+    pages: [
+      { href: "/manager/inventory", label: "Inventory", roles: OPS, status: "planned", milestone: 3,
+        summary: "Branch stock, service bill of materials and actual product consumption.",
+        features: [
+          "Product master with SKU, barcode, brand, units, batch and expiry",
+          "Service BOM, e.g. Global Hair Colour: 60 g colour, 90 ml developer, 15 ml shampoo, 20 g mask",
+          "Consumption recorded when product is used, independent of payment",
+          "Wastage, stock audits, reorder alerts and inter-branch transfers",
+          "Weighted-average costing (subject to accountant approval)",
+        ] },
+      { href: "/owner/procurement", label: "Procurement", roles: ["owner"], status: "planned", milestone: 3,
+        summary: "Requisitions, owner-approved purchase orders, goods receipt and suppliers.",
+        features: [
+          "Reorder level → check other branches → transfer or purchase requisition",
+          "Owner approval → purchase order → goods received → stock ledger → supplier invoice",
+          "Supplier price comparison and payment terms",
+        ] },
+    ],
+  },
+  {
+    code: "OS 04",
+    name: "People",
+    scope: "Employee management, attendance, leave, payroll and incentives",
+    pages: [
+      { href: "/employee/attendance", label: "Attendance & leave", roles: ["employee", "receptionist"], status: "planned", milestone: 4,
+        summary: "Clock-in, shifts and leave requests.",
+        features: ["Shift roster and attendance", "Leave requests and balances", "Manager approval"] },
+      { href: "/employee/incentives", label: "My incentives", roles: ["employee"], status: "planned", milestone: 4,
+        summary: "Provisional incentives from approved, paid services.",
+        features: [
+          "Progressive slabs or flat rates, service-category and retail commissions",
+          "Eligibility based on verified payments; reversals for refunds",
+          "Employees see only their own earnings",
+        ] },
+      { href: "/owner/payroll", label: "Payroll", roles: ["owner", "accountant"], status: "partial", milestone: 4,
+        summary: "Compensation master is live; payroll runs, incentives and payslips come in Milestone 4.",
+        features: [
+          "Attendance → payroll engine → manager verification → accountant → owner approval",
+          "Payslips, salary register, bank payment file and accounting entries",
+          "Policies versioned by effective date so history never changes",
+        ] },
+    ],
+  },
+  {
+    code: "OS 05",
+    name: "Customer Experience",
+    scope: "Customer passport, CRM, memberships, loyalty and feedback",
+    pages: [
+      { href: "/owner/customers", label: "Customers & memberships", roles: OPS, status: "planned", milestone: 5,
+        summary: "One customer passport across all branches, with memberships.",
+        features: [
+          "Visit and service history, preferences, consultation notes, photos with consent",
+          "Memberships: Beginner ₹1,000→₹1,100 · Silver ₹3,000→₹3,600 · Pro ₹5,000→₹6,500 · Gold ₹10,000→₹15,000 · VIP ₹25,000→₹50,000",
+          "Cross-branch redemption with an auditable entitlement ledger",
+          "Lifetime value, feedback and retention follow-ups",
+        ] },
+    ],
+  },
+  {
+    code: "OS 06",
+    name: "Growth & Marketing",
+    scope: "Campaign creation, content calendar, Meta, Google and website enquiries",
+    pages: [
+      { href: "/owner/marketing", label: "Marketing", roles: ["owner"], status: "planned", milestone: 6,
+        summary: "Analyse → research → recommend → create → approve → publish → measure.",
+        features: [
+          "Instagram, Facebook, Meta Ads, Google Ads, Google Business Profile, website, WhatsApp",
+          "Campaign drafts, captions, reels scripts; ElevenLabs voiceovers",
+          "All publishing and ad spend need owner approval",
+        ] },
+    ],
+  },
+  {
+    code: "OS 07",
+    name: "Market Intelligence",
+    scope: "Competitor monitoring, public offers, local SEO and market opportunities",
+    pages: [
+      { href: "/owner/competitors", label: "Competitors", roles: ["owner"], status: "planned", milestone: 6,
+        summary: "Public competitor activity within 3, 5 or 10 km of each branch.",
+        features: [
+          "Public websites, social content, Google listings, reviews, ad transparency",
+          "Every observation carries its source and date",
+          "No claims about private competitor revenue or budgets",
+        ] },
+    ],
+  },
+  {
+    code: "OS 08",
+    name: "Learning",
+    scope: "Training academy, quizzes, skill assessments and career pathways",
+    pages: [
+      { href: "/employee/training", label: "Training academy", roles: ALL, status: "planned", milestone: 7,
+        summary: "Role-based learning paths with quizzes and assessments.",
+        features: [
+          "Hair, beauty, makeup, nails, lashes, Ayurveda, reception, management, sales",
+          "Videos, quizzes, practical assignments, manager evaluations",
+          "MIRA recommends training from skill gaps, with manager review",
+        ] },
+    ],
+  },
+  {
+    code: "OS 09",
+    name: "Business Intelligence",
+    scope: "Dashboards, profitability, targets, forecasting and expansion planning",
+    pages: [
+      { href: "/owner/dashboard", label: "Command centre", roles: ["owner"], status: "live", milestone: 2,
+        summary: "Consolidated performance across all branches." },
+      { href: "/owner/branches", label: "Branches", roles: ["owner"], status: "live", milestone: 2,
+        summary: "Branch-by-branch revenue, collections and payroll ratio." },
+    ],
+  },
+  {
+    code: "OS 10",
+    name: "Administration & AI",
+    scope: "Master data, user permissions, MIRA, integrations and technology cost monitoring",
+    pages: [
+      { href: "/owner/settings", label: "Settings & master data", roles: ["owner"], status: "partial", milestone: 8,
+        summary: "Branches, services, designations and users. Editing and integrations follow.",
+        features: ["Edit master data with audit trail", "Integration settings and technology cost monitoring"] },
+      { href: "/owner/mira", label: "MIRA assistant", roles: ["owner"], status: "planned", milestone: 7,
+        summary: "Conversational assistant in English, Hindi and Hinglish.",
+        features: [
+          "One orchestrating agent with role-restricted tools",
+          "Never invents figures; separates actual, simulated, estimated and recommended",
+          "Prepares actions for human approval; never approves payments or payroll itself",
+          "ElevenLabs voice",
+        ] },
+    ],
+  },
+];
+
+export function findPage(href: string): { os: OperatingSystem; page: ModulePage } | undefined {
+  for (const os of OPERATING_SYSTEMS) {
+    const page = os.pages.find((p) => p.href === href);
+    if (page) return { os, page };
+  }
+  return undefined;
+}
+
+/** Navigation groups for a role: only the OS areas and pages that role may open. */
+export function navFor(role: AppRole) {
+  return OPERATING_SYSTEMS.map((os) => ({
+    code: os.code,
+    name: os.name,
+    pages: os.pages
+      .filter((p) => p.roles.includes(role))
+      .map(({ href, label, status, milestone }) => ({ href, label, status, milestone })),
+  })).filter((g) => g.pages.length > 0);
+}
