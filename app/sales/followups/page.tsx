@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatBusinessDate, formatTime, istDate } from "@/lib/format";
 import { STAGE_LABEL } from "@/lib/crm";
-import { completeFollowupAction } from "@/lib/crm/actions";
+import { completeFollowupAction, followupEngineAction } from "@/lib/crm/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +42,14 @@ export default async function FollowupCalendar({ searchParams }: { searchParams:
         <StatCard label="Hot leads waiting" value={String(tasks.filter((t) => t.leads?.temperature === "hot").length)} />
         <StatCard label="Callbacks requested" value={String(tasks.filter((t) => t.kind === "callback").length)} />
       </section>
-      <div className="mb-4 text-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-4 text-sm">
         <Link href={q.mine ? "/sales/followups" : "/sales/followups?mine=1"} className="underline">{q.mine ? "Show everyone's" : "Only mine"}</Link>
+        {(ctx.role === "owner" || ctx.role === "manager") && (
+          <ActionForm action={followupEngineAction} className="flex items-center gap-2">
+            <SubmitButton className="text-sm underline">Schedule next follow-ups</SubmitButton>
+            <span className="text-xs text-charcoal/50">Adds the next step of each lead&apos;s sequence; stops at the attempt limit.</span>
+          </ActionForm>
+        )}
       </div>
       <div className="space-y-6">
         {[...groups.entries()].map(([day, list]) => (

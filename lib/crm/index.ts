@@ -76,3 +76,37 @@ export async function updateCommSettings(sb: SupabaseClient, raw: unknown) {
   return rpc(sb, "update_comm_settings", { p_calling_start: p.data.start, p_calling_end: p.data.end,
     p_max_attempts: p.data.maxAttempts, p_high_value: p.data.highValue });
 }
+
+// ---------------------------------------------------------------- Phase B: appointments, missed calls, engine
+export async function bookAppointment(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ branchId: uuid, serviceId: uuid, slot: z.string().min(20, "Choose a time slot."), phone: z.string().min(10, "Enter the mobile number."),
+    name: z.string().trim().min(1, "Enter the customer's name.").max(120), leadId: uuid.optional(), notes: text.optional(),
+    clientKey: z.string().min(8).max(120).optional() }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  const [startsAt, employeeId] = p.data.slot.split("|");
+  return rpc<{ id: string; ref: string; replay?: boolean }>(sb, "book_appointment", { p: {
+    branch_id: p.data.branchId, service_id: p.data.serviceId, starts_at: startsAt, employee_id: employeeId || null, phone: p.data.phone,
+    customer_name: p.data.name, lead_id: p.data.leadId ?? null, notes: p.data.notes ?? null, client_key: p.data.clientKey ?? null } });
+}
+
+export async function updateAppointment(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid, action: z.enum(["confirm", "check_in", "complete", "no_show", "cancel"]), reason: text.optional() }).safeParse(raw);
+  if (!p.success) return invalid("Check the form.");
+  return rpc<{ status: string }>(sb, "update_appointment", { p_id: p.data.id, p_action: p.data.action, p_reason: p.data.reason ?? null });
+}
+
+export async function rescheduleAppointment(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid, slot: z.string().min(20, "Choose a new slot.") }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  const [startsAt, employeeId] = p.data.slot.split("|");
+  return rpc<{ ref: string }>(sb, "reschedule_appointment", { p_id: p.data.id, p_starts_at: startsAt, p_employee: employeeId || null });
+}
+
+export async function ingestMissedCall(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ phone: z.string().min(3).max(20), branchId: uuid.optional(), callId: z.string().min(4).max(120) }).safeParse(raw);
+  if (!p.success) return invalid("Enter the caller's number.");
+  return rpc<{ outcome: string; lead_id: string | null; callback_at: string | null; replay?: boolean }>(sb, "ingest_missed_call", { p: {
+    provider: "simulated", provider_call_id: p.data.callId, from_phone: p.data.phone, branch_id: p.data.branchId ?? null, demo: true } });
+}
+
+export const runFollowupEngine = (sb: SupabaseClient) => rpc<{ scheduled: number; stopped: number }>(sb, "run_followup_engine", {});

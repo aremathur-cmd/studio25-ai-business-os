@@ -118,3 +118,58 @@ export async function commSettingsAction(_p: ActionState, f: FormData): Promise<
   revalidatePath("/sales/settings");
   return { success: "Saved." };
 }
+
+// ---------------------------------------------------------------- Phase B
+function refreshB(leadId?: string) {
+  for (const p of ["/sales/appointments", "/sales/missed-calls"]) revalidatePath(p);
+  refresh(leadId);
+}
+
+export async function bookAppointmentAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const leadId = str(f, "leadId");
+  const r = await crm.bookAppointment(await createClient(), {
+    branchId: str(f, "branchId"), serviceId: str(f, "serviceId"), slot: str(f, "slot") ?? "", phone: str(f, "phone") ?? "",
+    name: str(f, "name") ?? "", leadId, notes: str(f, "notes"), clientKey: str(f, "clientKey"),
+  });
+  if (!r.ok) return { error: r.error };
+  refreshB(leadId);
+  return { success: r.data.replay ? `Already booked: ${r.data.ref}.` : `Booked ${r.data.ref}. No message is sent in demo mode.` };
+}
+
+export async function appointmentStepAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.updateAppointment(await createClient(), { id: str(f, "id"), action: str(f, "action"), reason: str(f, "reason") });
+  if (!r.ok) return { error: r.error };
+  refreshB(str(f, "leadId"));
+  return { success: `Marked ${r.data.status.replace("_", " ")}.` };
+}
+
+export async function rescheduleAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.rescheduleAppointment(await createClient(), { id: str(f, "id"), slot: str(f, "slot") ?? "" });
+  if (!r.ok) return { error: r.error };
+  refreshB(str(f, "leadId"));
+  return { success: `Moved: new reference ${r.data.ref}.` };
+}
+
+export async function missedCallAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.ingestMissedCall(await createClient(), { phone: str(f, "phone") ?? "", branchId: str(f, "branchId"), callId: str(f, "callId") ?? "" });
+  if (!r.ok) return { error: r.error };
+  refreshB(r.data.lead_id ?? undefined);
+  const msg: Record<string, string> = {
+    callback_scheduled: "Lead updated and a callback task created.", merged: "Added to the existing callback; no second call.",
+    suppressed: "Number is on the do-not-contact list; no callback.", invalid_number: "Not a valid mobile number; recorded only.",
+  };
+  return { success: r.data.replay ? "Already recorded." : msg[r.data.outcome] ?? r.data.outcome };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function followupEngineAction(_p: ActionState, _f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.runFollowupEngine(await createClient());
+  if (!r.ok) return { error: r.error };
+  refresh();
+  return { success: `${r.data.scheduled} follow-up(s) scheduled; ${r.data.stopped} lead(s) stopped at the attempt limit.` };
+}

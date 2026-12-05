@@ -116,6 +116,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
 
         <aside className="space-y-6">
           {open && (
+            <Link href={`/sales/appointments?branch=${branch?.code ?? ""}&lead=${l.id}`} className="btn-primary w-full">Book an appointment</Link>
+          )}
+          {open && (
             <div className="card p-5">
               <h3 className="mb-2 font-semibold">Record a conversation</h3>
               <p className="mb-2 text-xs text-charcoal/50">For calls and chats that already happened. Demo mode sends nothing.</p>
