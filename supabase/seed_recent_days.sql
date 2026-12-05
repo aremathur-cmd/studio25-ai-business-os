@@ -12,28 +12,28 @@
 
 select setseed(0.55);
 
-create temp table rd as select private.ist_date(now()) as t;
+create temp table rd on commit drop as select private.ist_date(now()) as t;
 
-create temp table perf as
+create temp table perf on commit drop as
 select e.id, e.branch_id, d.service_categories as cats,
        row_number() over (partition by e.branch_id order by e.employee_code) as rn,
        count(*) over (partition by e.branch_id) as cnt
   from public.employees e join public.designations d on d.id = e.designation_id
  where e.org_id = '00000000-0000-0000-0000-000000000025' and cardinality(d.service_categories) > 0;
 
-create temp table cust as
+create temp table cust on commit drop as
 select id, row_number() over (order by customer_code) as rn
   from public.customers where org_id = '00000000-0000-0000-0000-000000000025';
 
 -- ---------- 1. New visits ----------
-create temp table plan as
+create temp table plan on commit drop as
 select b.id as branch_id, x.d, x.n, x.kind
   from public.branches b, rd,
        lateral (values (rd.t - 2, 22, 'done'), (rd.t - 1, 26, 'done'),
                        (rd.t, 9, 'done'), (rd.t, 3, 'approved'), (rd.t, 4, 'pending')) as x(d, n, kind)
  where b.org_id = '00000000-0000-0000-0000-000000000025';
 
-create temp table nv as
+create temp table nv on commit drop as
 select gen_random_uuid() as id, x.branch_id, x.d, x.kind, c.id as customer_id, x.opened_at, x.nsvc
   from (
     select p.branch_id, p.d, p.kind,
@@ -52,7 +52,7 @@ insert into public.customer_visits (id, org_id, branch_id, customer_id, status, 
 select id, '00000000-0000-0000-0000-000000000025', branch_id, customer_id, 'open', opened_at from nv;
 
 -- ---------- 2. Services on those visits ----------
-create temp table ne as
+create temp table ne on commit drop as
 select gen_random_uuid() as id, x.visit_id, x.branch_id, x.customer_id, x.d, x.kind,
        pf.id as performed_by, sv.id as service_id, sv.base_price,
        least(x.opened_at + (x.k * 35 + 25) * interval '1 minute', now() - interval '3 minutes') as performed_at,
@@ -86,7 +86,7 @@ update public.service_entries se
    and not private.is_day_locked(se.branch_id, private.ist_date(se.performed_at));
 
 -- ---------- 4. Bill every approved, unbilled service from T-3 to T (except today's "approved" visits) ----------
-create temp table grp as
+create temp table grp on commit drop as
 select gen_random_uuid() as invoice_id,
        se.branch_id, se.customer_id, private.ist_date(se.performed_at) as d, b.code,
        array_agg(se.id) as entry_ids,
@@ -195,7 +195,7 @@ select '00000000-0000-0000-0000-000000000025', b.id, x.d,
 on conflict (branch_id, business_date) do nothing;
 
 -- ---------- 7. Every past service gets a visit (customer passport history) ----------
-create temp table bv as
+create temp table bv on commit drop as
 select gen_random_uuid() as id, se.org_id, se.branch_id, se.customer_id, private.ist_date(se.performed_at) as d,
        min(se.performed_at) - interval '15 minutes' as opened_at,
        max(se.performed_at) + interval '40 minutes' as closed_at
