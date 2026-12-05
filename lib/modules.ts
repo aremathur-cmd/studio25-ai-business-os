@@ -34,10 +34,17 @@ export const MILESTONES: Record<number, string> = {
   6: "Marketing and intelligence",
   7: "Training and MIRA",
   8: "Validation and rollout",
+  9: "Sales A · CRM foundation",
+  10: "Sales B · appointments and follow-up engine",
+  11: "Sales C · digital asset library",
+  12: "Sales D · MIRA voice receptionist",
+  13: "Sales E · WhatsApp",
+  14: "Sales F · conversion analytics",
 };
 
 const ALL: AppRole[] = ["owner", "manager", "employee", "accountant", "receptionist"];
 const OPS: AppRole[] = ["owner", "manager"];
+const DESK: AppRole[] = ["owner", "manager", "receptionist"];
 
 export const OPERATING_SYSTEMS: OperatingSystem[] = [
   {
@@ -130,6 +137,47 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
           "Payslips, salary register, bank payment file and the accounting entry",
           "Policies versioned by effective date; approved months are locked",
         ] },
+    ],
+  },
+  {
+    code: "OS 11",
+    name: "Sales & Customer Engagement",
+    scope: "Lead capture, conversion pipeline, MIRA receptionist, follow-ups, appointments, WhatsApp and attribution",
+    pages: [
+      { href: "/sales", label: "Sales Command Centre", roles: DESK, status: "live", milestone: 9,
+        summary: "Enquiries, response, funnel, paid conversions, revenue by source, branch and campaign, lost reasons." },
+      { href: "/sales/leads", label: "Lead Inbox", roles: DESK, status: "live", milestone: 9,
+        summary: "Every enquiry with priority, owner and next action; new walk-in and phone enquiries." },
+      { href: "/sales/pipeline", label: "Lead Pipeline", roles: DESK, status: "live", milestone: 9,
+        summary: "Drag-and-drop board from new enquiry to paid business." },
+      { href: "/sales/followups", label: "Follow-up Calendar", roles: DESK, status: "live", milestone: 9,
+        summary: "Overdue, today's and upcoming follow-ups and callbacks." },
+      { href: "/sales/appointments", label: "Appointment Management", roles: DESK, status: "planned", milestone: 10,
+        summary: "Book, confirm, reschedule and cancel with chair, staff and skill availability.",
+        features: ["Availability from opening hours, attendance, skills, service duration, chairs and rooms",
+          "Transactional booking that cannot double-book; unique booking reference",
+          "Confirmation with address, map link and reschedule / cancel options", "Optional Google Calendar for staff"] },
+      { href: "/sales/missed-calls", label: "Missed Calls", roles: DESK, status: "planned", milestone: 10,
+        summary: "Missed-call recovery: lead creation, callback eligibility and escalation.",
+        features: ["Duplicate missed-call events never trigger repeated calls", "AI callback or receptionist task within permitted hours"] },
+      { href: "/sales/receptionist", label: "AI Receptionist", roles: ["owner"], status: "planned", milestone: 12,
+        summary: "MIRA voice agent on ElevenLabs with Exotel telephony, in English, Hindi and Hinglish.",
+        features: ["Secure server tools for prices, offers, branches, availability and booking", "Never invents prices, offers or availability",
+          "Transfers to staff; escalates bridal, premium and complaints", "Structured post-call summaries"] },
+      { href: "/sales/calls", label: "Incoming & Outgoing Calls", roles: DESK, status: "planned", milestone: 12,
+        summary: "Call log with summaries; recordings only with consent." },
+      { href: "/sales/whatsapp", label: "WhatsApp Conversations", roles: DESK, status: "planned", milestone: 13,
+        summary: "Unified inbox on the WhatsApp Business Cloud API with templates and human takeover.",
+        features: ["Opt-in, approved templates and the 24-hour service window respected", "Delivery and read status, failure monitoring"] },
+      { href: "/sales/assets", label: "Digital Asset Library", roles: ["owner"], status: "planned", milestone: 11,
+        summary: "Approved portfolios, reels, brochures, price lists and offers with validity dates.",
+        features: ["Expired and unapproved assets are never shared", "No fabricated links: official URLs entered by you"] },
+      { href: "/sales/retention", label: "Customer Retention", roles: DESK, status: "planned", milestone: 14,
+        summary: "Thank-you, feedback, reviews, aftercare, repeat and renewal reminders with consent." },
+      { href: "/sales/attribution", label: "Campaign Attribution & Analytics", roles: ["owner"], status: "planned", milestone: 14,
+        summary: "Cost per lead and per customer, ROI by campaign, refund-adjusted revenue, drill-downs and exports." },
+      { href: "/sales/settings", label: "Communication Settings", roles: OPS, status: "live", milestone: 9,
+        summary: "Live-communication safety switches (off), calling hours, contact limits." },
     ],
   },
   {

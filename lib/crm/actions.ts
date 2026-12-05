@@ -1,0 +1,120 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireRole } from "@/lib/auth/context";
+import { createClient } from "@/lib/supabase/server";
+import type { ActionState } from "@/lib/actions";
+import * as crm from "@/lib/crm";
+
+/** Server actions for the Sales & Customer Engagement screens. */
+
+const CRM_ROLES = ["owner", "manager", "receptionist"] as const;
+const str = (f: FormData, k: string) => {
+  const v = f.get(k);
+  return v === null || v === "" ? undefined : String(v);
+};
+function refresh(id?: string) {
+  for (const p of ["/sales", "/sales/leads", "/sales/pipeline", "/sales/followups"]) revalidatePath(p);
+  if (id) revalidatePath(`/sales/leads/${id}`);
+}
+
+export async function createLeadAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.createLead(await createClient(), {
+    full_name: str(f, "full_name"), phone: str(f, "phone"), email: str(f, "email") ?? "", language: str(f, "language"),
+    branch_id: str(f, "branch_id"), source_code: str(f, "source_code"), campaign_id: str(f, "campaign_id"),
+    service_category: str(f, "service_category"), service_interest: str(f, "service_interest"), budget: str(f, "budget"),
+    est_value: str(f, "est_value"), preferred_at: str(f, "preferred_at"), note: str(f, "note"), client_key: str(f, "client_key"),
+  });
+  if (!r.ok) return { error: r.error };
+  refresh(r.data.id);
+  if (r.data.duplicate) return { success: `${r.data.lead_no} already exists for this number and service; the enquiry was added to it.` };
+  redirect(`/sales/leads/${r.data.id}`);
+}
+
+export async function moveLeadAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const id = str(f, "id");
+  const r = await crm.moveLead(await createClient(), {
+    id, stage: str(f, "stage"), note: str(f, "note"), lostReason: str(f, "lostReason"), nextAction: str(f, "nextAction"), nextAt: str(f, "nextAt"),
+  });
+  if (!r.ok) return { error: r.error };
+  refresh(id);
+  return { success: "Stage updated." };
+}
+
+/** Called by the drag-and-drop board. */
+export async function dropLead(id: string, stage: string): Promise<{ error?: string }> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.moveLead(await createClient(), { id, stage });
+  if (!r.ok) return { error: r.error };
+  refresh(id);
+  return {};
+}
+
+export async function assignLeadAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const id = str(f, "id");
+  const r = await crm.assignLead(await createClient(), { id, profileId: str(f, "profileId") });
+  if (!r.ok) return { error: r.error };
+  refresh(id);
+  return { success: "Assigned." };
+}
+
+export async function logActivityAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const id = str(f, "id");
+  const reached = str(f, "reached");
+  const r = await crm.logActivity(await createClient(), {
+    id, kind: str(f, "kind"), summary: str(f, "summary"), reached: reached === undefined ? undefined : reached === "yes", objection: str(f, "objection"),
+  });
+  if (!r.ok) return { error: r.error };
+  refresh(id);
+  return { success: "Added to the timeline." };
+}
+
+export async function followupAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const id = str(f, "id");
+  const r = await crm.scheduleFollowup(await createClient(), { id, due: str(f, "due"), kind: str(f, "kind") ?? "call", note: str(f, "note") });
+  if (!r.ok) return { error: r.error };
+  refresh(id);
+  return { success: "Follow-up scheduled." };
+}
+
+export async function completeFollowupAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.completeFollowup(await createClient(), { id: str(f, "taskId"), outcome: str(f, "outcome") ?? "", status: str(f, "status") ?? "done" });
+  if (!r.ok) return { error: r.error };
+  refresh(str(f, "leadId"));
+  return { success: "Follow-up closed." };
+}
+
+export async function consentAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const id = str(f, "id");
+  const r = await crm.setConsent(await createClient(), { id, channel: str(f, "channel"), granted: str(f, "granted") === "yes" });
+  if (!r.ok) return { error: r.error };
+  refresh(id);
+  return { success: str(f, "channel") === "all" && str(f, "granted") !== "yes" ? "Opted out: added to do-not-contact and follow-ups cancelled." : "Consent recorded." };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function attributeAction(_p: ActionState, _f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.attributeConversions(await createClient());
+  if (!r.ok) return { error: r.error };
+  refresh();
+  return { success: `${r.data.attributed} new paid conversion(s); ${r.data.refunds} refund(s) adjusted.` };
+}
+
+export async function commSettingsAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.updateCommSettings(await createClient(), {
+    start: str(f, "start"), end: str(f, "end"), maxAttempts: str(f, "maxAttempts"), highValue: str(f, "highValue"),
+  });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/settings");
+  return { success: "Saved." };
+}
