@@ -26,14 +26,18 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
   const daysInMonth = new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0)).getUTCDate();
   const daysCovered = period === "last" ? daysInMonth : Number(today.slice(8, 10));
 
-  const [summary, trend, payroll, collections, invoices, waiting] = await Promise.all([
+  const [summary, trend, payroll, collections, invoices, waiting, bridgeRes] = await Promise.all([
     sb.rpc("branch_summary", { p_from: `${from}T00:00:00+05:30`, p_to: toExclusive ? `${toExclusive}T00:00:00+05:30` : new Date().toISOString() }),
     sb.rpc("monthly_revenue", { p_months: 6 }),
     fixedPayrollByBranch(sb),
     sb.rpc("collections_summary", { p_from: from, p_to: lastDay }),
     sb.from("invoices").select("id", { count: "exact", head: true }).gte("business_date", from).lte("business_date", lastDay).neq("status", "void"),
     sb.from("daily_closings").select("id", { count: "exact", head: true }).eq("status", "submitted"),
+    sb.rpc("profit_bridge", { p_from: from, p_to: lastDay, p_branch: null }),
   ]);
+  const bridge = (bridgeRes.data ?? null) as { material_cost: number; direct_contribution: number; stock_count_adjustments: number;
+    service_net_revenue: number } | null;
+  const materials = Number(bridge?.material_cost ?? 0);
 
   const rows = (summary.data ?? []) as BranchSummaryRow[];
   const revenue = rows.reduce((s, r) => s + Number(r.approved_revenue), 0);
@@ -41,7 +45,7 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
   const employees = payroll.reduce((s, r) => s + r.employees, 0);
   const payrollMonthly = payroll.reduce((s, r) => s + r.monthly_fixed, 0);
   const payrollPeriod = Math.round((payrollMonthly * daysCovered) / daysInMonth);
-  const contributionAfterPayroll = revenue - payrollPeriod;
+  const contributionAfterPayroll = revenue - payrollPeriod - materials;
 
   const col = (collections.data ?? []) as { method: string; status: string; amount: number }[];
   const online = col.filter((c) => c.method !== "cash").reduce((s, c) => s + Number(c.amount), 0);
@@ -50,7 +54,8 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
 
   const pct = (x: number) => (revenue ? Math.max(0, Math.min(100, (x / revenue) * 100)) : 0);
   const payrollPct = pct(payrollPeriod);
-  const contributionPct = Math.max(0, 100 - payrollPct);
+  const materialsPct = pct(materials);
+  const contributionPct = Math.max(0, 100 - payrollPct - materialsPct);
 
   const label = period === "last" ? formatMonthYear(from) : `${formatMonthYear(from)} to date`;
 
@@ -60,14 +65,14 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
     { kpi: "Revenue per employee", calc: "Net revenue ÷ employees", value: employees ? formatINR(revenue / employees) : "—" },
     { kpi: "Revenue per working hour", calc: "Revenue ÷ productive hours", value: null, milestone: 4 },
     { kpi: "Chair utilisation", calc: "Occupied chair hours ÷ available hours", value: null, milestone: 5 },
-    { kpi: "Material cost ratio", calc: "Consumed material cost ÷ service revenue", value: null, milestone: 3 },
+    { kpi: "Material cost ratio", calc: "Consumed material cost ÷ service revenue", value: formatPct(materials, revenue) },
     { kpi: "Payroll ratio", calc: "Gross payroll ÷ net revenue (fixed salaries only for now)", value: formatPct(payrollPeriod, revenue) },
     { kpi: "Customer retention", calc: "Returning customers ÷ eligible customer cohort", value: null, milestone: 5 },
     { kpi: "Lead conversion", calc: "Paying customers ÷ attributable leads", value: null, milestone: 6 },
     { kpi: "ROAS", calc: "Attributed revenue ÷ advertising spend", value: null, milestone: 6 },
-    { kpi: "Inventory variance", calc: "Physical stock less recorded stock", value: null, milestone: 3 },
+    { kpi: "Inventory variance", calc: "Physical stock less recorded stock (approved counts)", value: formatINR(bridge?.stock_count_adjustments ?? 0) },
     { kpi: "Payment verification rate", calc: "Verified online payments ÷ online payments", value: formatPct(onlineVerified, online) },
-    { kpi: "Service contribution", calc: "Net revenue less direct materials and labour", value: null, milestone: 3 },
+    { kpi: "Service contribution", calc: "Net revenue excl. GST less actual materials and allocated direct labour", value: bridge ? formatLakh(bridge.direct_contribution) : "—" },
   ];
 
   return (
@@ -90,23 +95,24 @@ export default async function OwnerDashboard({ searchParams }: { searchParams: P
         <StatCard label="Net revenue" value={formatLakh(revenue)} hint={`${services.toLocaleString("en-IN")} services`} tone="gold" />
         <StatCard label="Gross payroll" value={formatLakh(payrollPeriod)}
           hint={`Fixed salaries${period === "mtd" ? ", pro-rated" : ""}; incentives from M4`} />
-        <StatCard label="Material costs" value="Milestone 3" hint="From service BOM and consumption" />
-        <StatCard label="Contribution after payroll" value={formatLakh(contributionAfterPayroll)} hint="Before materials and other expenses" tone="emerald" />
+        <StatCard label="Material costs" value={formatLakh(materials)} hint={`${formatPct(materials, revenue)} of revenue · actual consumption`} />
+        <StatCard label="Contribution after payroll & materials" value={formatLakh(contributionAfterPayroll)} hint="Before other operating expenses" tone="emerald" />
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-5">
         <div className="card p-5 lg:col-span-3">
           <h2 className="mb-1 text-lg font-semibold">Revenue utilisation</h2>
-          <p className="mb-4 text-xs text-charcoal/50">Share of net revenue. Materials and other operating expenses join once those modules are live.</p>
+          <p className="mb-4 text-xs text-charcoal/50">Share of net revenue. Other operating expenses join in Milestone 5.</p>
           <div className="flex h-5 overflow-hidden rounded-full bg-black/5">
             <div className="bg-charcoal" style={{ width: `${payrollPct}%` }} title="Payroll" />
+            <div className="bg-gold" style={{ width: `${materialsPct}%` }} title="Materials" />
             <div className="bg-emerald" style={{ width: `${contributionPct}%` }} title="Contribution after payroll" />
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div><dt className="flex items-center gap-1.5 text-charcoal/60"><span className="h-2.5 w-2.5 rounded-sm bg-charcoal" />Payroll</dt><dd className="font-semibold tabular-nums">{payrollPct.toFixed(1)}%</dd></div>
-            <div><dt className="text-charcoal/60">Materials</dt><dd className="text-charcoal/40">Milestone 3</dd></div>
+            <div><dt className="flex items-center gap-1.5 text-charcoal/60"><span className="h-2.5 w-2.5 rounded-sm bg-gold" /><Link href="/owner/inventory" className="hover:underline">Materials</Link></dt><dd className="font-semibold tabular-nums">{materialsPct.toFixed(1)}%</dd></div>
             <div><dt className="text-charcoal/60">Other operating expenses</dt><dd className="text-charcoal/40">Milestone 5</dd></div>
-            <div><dt className="flex items-center gap-1.5 text-charcoal/60"><span className="h-2.5 w-2.5 rounded-sm bg-emerald" />Contribution after payroll</dt><dd className="font-semibold tabular-nums">{contributionPct.toFixed(1)}%</dd></div>
+            <div><dt className="flex items-center gap-1.5 text-charcoal/60"><span className="h-2.5 w-2.5 rounded-sm bg-emerald" />Contribution after payroll &amp; materials</dt><dd className="font-semibold tabular-nums">{contributionPct.toFixed(1)}%</dd></div>
           </dl>
         </div>
         <div className="card p-5 lg:col-span-2">

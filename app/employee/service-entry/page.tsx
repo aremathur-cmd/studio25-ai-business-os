@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/ui/AppShell";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { LogServiceForm, type ServiceOption, type VisitOption } from "@/components/forms/LogServiceForm";
+import { LogServiceForm, type BomLine, type ProductOption, type ServiceOption, type VisitOption } from "@/components/forms/LogServiceForm";
 import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatINR, formatTime, istStartOfDay } from "@/lib/format";
@@ -16,7 +16,7 @@ export default async function ServiceEntryPage() {
   const sb = await createClient();
   const branch = ctx.branches[0];
 
-  const [{ data: employee }, { data: servicesData }, { data: visitData }, { data: todayData }] = await Promise.all([
+  const [{ data: employee }, { data: servicesData }, { data: visitData }, { data: todayData }, { data: bomData }, { data: productData }] = await Promise.all([
     ctx.employeeId
       ? sb.from("employees").select("designations(service_categories)").eq("id", ctx.employeeId).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -28,6 +28,8 @@ export default async function ServiceEntryPage() {
       ? sb.from("service_entries").select("id, status, proposed_amount, approved_amount, performed_at, services(name), customers(full_name)")
           .eq("performed_by", ctx.employeeId).gte("performed_at", istStartOfDay()).order("performed_at", { ascending: false })
       : Promise.resolve({ data: [] }),
+    sb.from("service_bom").select("service_id, variant, product_id, quantity"),
+    sb.from("products").select("id, name, sku, unit, category").eq("active", true).order("name"),
   ]);
 
   const allowed = new Set(((employee as unknown as { designations: { service_categories: string[] } | null })?.designations?.service_categories) ?? []);
@@ -48,8 +50,10 @@ export default async function ServiceEntryPage() {
       <section className="grid gap-6 lg:grid-cols-5">
         <div className="card p-5 lg:col-span-2">
           <h2 className="mb-1 text-lg font-semibold">Completed service</h2>
-          <p className="mb-4 text-xs text-charcoal/50">Pick the customer from today&apos;s visits. Your manager approves the charge.</p>
-          <LogServiceForm services={services} visits={visits} />
+          <p className="mb-4 text-xs text-charcoal/50">Pick the customer from today&apos;s visits and confirm the products you used. Your manager approves the charge.</p>
+          <LogServiceForm services={services} visits={visits}
+            bom={((bomData ?? []) as BomLine[]).filter((b) => services.some((s) => s.id === b.service_id))}
+            products={(productData ?? []) as ProductOption[]} />
         </div>
         <div className="card p-5 lg:col-span-3">
           <h2 className="mb-4 text-lg font-semibold">Logged today</h2>

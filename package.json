@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "demo:users": "node --env-file=.env.local scripts/create-demo-users.mjs",
     "test": "node --experimental-strip-types --no-warnings --test tests/unit/*.test.ts",
-    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f tests/integration/db-rules.test.sql"
+    "test:db": "psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f tests/integration/db-rules.test.sql",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -20,10 +21,13 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.7",
     "tailwindcss": "^4.3.5",
     "typescript": "^5"
   },

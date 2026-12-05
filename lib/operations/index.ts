@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { UserContext } from "@/lib/auth/context";
 import { fail, invalid, type OpResult } from "@/lib/actions";
+import { completeService } from "@/lib/inventory";
 
 /** Salon operations: visits, service logging, approvals and day-end. */
 
@@ -33,48 +34,23 @@ export const serviceInput = z.object({
   employeeId: z.string().uuid().optional(),
 }).refine((v) => v.visitId || v.customerPhone, { message: "Choose the customer's visit." });
 
-/** Logs a completed service. Employees always log for themselves; managers may name the stylist. */
-export async function logService(sb: SupabaseClient, ctx: UserContext, raw: unknown): Promise<OpResult<{ id: string; status: string }>> {
+/**
+ * Logs a completed service. Employees always log for themselves; managers may name the stylist.
+ * Material use is recorded in the same transaction: the standard bill of materials unless
+ * `lines` lists what was actually used (see lib/inventory completeService).
+ */
+export async function logService(sb: SupabaseClient, ctx: UserContext, raw: unknown): Promise<OpResult<{ id: string; status: string; material_cost: number }>> {
   const p = serviceInput.safeParse(raw);
   if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
-
-  const performedBy = ctx.role === "employee" ? ctx.employeeId : p.data.employeeId ?? ctx.employeeId;
-  if (!performedBy) return invalid("Your login is not linked to an employee record.");
-
-  let branchId: string | undefined;
-  let customerId: string | undefined;
-  let visitId: string | null = null;
-
-  if (p.data.visitId) {
-    const { data: visit } = await sb.from("customer_visits").select("id, branch_id, customer_id, status").eq("id", p.data.visitId).maybeSingle();
-    if (!visit) return invalid("That visit was not found.");
-    if (visit.status !== "open") return invalid("That visit has already been closed.");
-    branchId = visit.branch_id;
-    customerId = visit.customer_id;
-    visitId = visit.id;
-  } else {
-    const { data: customer } = await sb.from("customers").select("id").eq("phone", p.data.customerPhone!).maybeSingle();
-    if (!customer) return invalid("No customer with that mobile number. Ask reception to check them in first.");
-    customerId = customer.id;
-    branchId = ctx.branches[0]?.id;
-  }
-  if (!branchId) return invalid("You have no branch assigned.");
-
-  const { data, error } = await sb
-    .from("service_entries")
-    .insert({
-      org_id: ctx.orgId,
-      branch_id: branchId,
-      visit_id: visitId,
-      customer_id: customerId,
-      service_id: p.data.serviceId,
-      performed_by: performedBy,
-      logged_by: ctx.userId,
-      proposed_amount: p.data.amount.toFixed(2),
-    })
-    .select("id, status")
-    .single();
-  return error ? fail(error) : { ok: true, data };
+  if (ctx.role === "employee" && !ctx.employeeId) return invalid("Your login is not linked to an employee record.");
+  const extra = (raw ?? {}) as { variant?: unknown; lines?: unknown; clientKey?: unknown };
+  const r = await completeService(sb, {
+    serviceId: p.data.serviceId, amount: p.data.amount, visitId: p.data.visitId, customerPhone: p.data.customerPhone,
+    employeeId: ctx.role === "employee" ? undefined : p.data.employeeId, variant: extra.variant ?? "standard",
+    lines: extra.lines, clientKey: extra.clientKey,
+  });
+  if (!r.ok) return r;
+  return { ok: true, data: { id: r.data.entry_id, status: "pending", material_cost: r.data.material_cost } };
 }
 
 export const reviewInput = z.object({
