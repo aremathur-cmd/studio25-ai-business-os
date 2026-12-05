@@ -94,8 +94,8 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Supply Chain",
     scope: "Inventory, service consumption, procurement, suppliers and stock transfers",
     pages: [
-      { href: "/manager/inventory", label: "Inventory", roles: OPS, status: "planned", milestone: 3,
-        summary: "Branch stock, service bill of materials and actual product consumption.",
+      { href: "/manager/inventory", label: "Inventory", roles: OPS, status: "partial", milestone: 3,
+        summary: "Branch stock and service bill of materials are loaded (read-only). Consumption posting comes in Milestone 3.",
         features: [
           "Product master with SKU, barcode, brand, units, batch and expiry",
           "Service BOM, e.g. Global Hair Colour: 60 g colour, 90 ml developer, 15 ml shampoo, 20 g mask",
@@ -103,8 +103,8 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
           "Wastage, stock audits, reorder alerts and inter-branch transfers",
           "Weighted-average costing (subject to accountant approval)",
         ] },
-      { href: "/owner/procurement", label: "Procurement", roles: ["owner"], status: "planned", milestone: 3,
-        summary: "Requisitions, owner-approved purchase orders, goods receipt and suppliers.",
+      { href: "/owner/procurement", label: "Procurement", roles: ["owner"], status: "partial", milestone: 3,
+        summary: "Suppliers and reorder suggestions are live (read-only). Purchase orders come in Milestone 3.",
         features: [
           "Reorder level → check other branches → transfer or purchase requisition",
           "Owner approval → purchase order → goods received → stock ledger → supplier invoice",
@@ -141,8 +141,8 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Customer Experience",
     scope: "Customer passport, CRM, memberships, loyalty and feedback",
     pages: [
-      { href: "/owner/customers", label: "Customers & memberships", roles: OPS, status: "planned", milestone: 5,
-        summary: "One customer passport across all branches, with memberships.",
+      { href: "/owner/customers", label: "Customers & memberships", roles: ["owner"], status: "partial", milestone: 5,
+        summary: "Customer value and memberships are loaded (read-only). Selling and redeeming memberships come in Milestone 5.",
         features: [
           "Visit and service history, preferences, consultation notes, photos with consent",
           "Memberships: Beginner ₹1,000→₹1,100 · Silver ₹3,000→₹3,600 · Pro ₹5,000→₹6,500 · Gold ₹10,000→₹15,000 · VIP ₹25,000→₹50,000",
@@ -156,8 +156,8 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Growth & Marketing",
     scope: "Campaign creation, content calendar, Meta, Google and website enquiries",
     pages: [
-      { href: "/owner/marketing", label: "Marketing", roles: ["owner"], status: "planned", milestone: 6,
-        summary: "Analyse → research → recommend → create → approve → publish → measure.",
+      { href: "/owner/marketing", label: "Marketing", roles: ["owner"], status: "partial", milestone: 6,
+        summary: "Campaign history and results are loaded (read-only). Creating, approving and publishing come in Milestone 6.",
         features: [
           "Instagram, Facebook, Meta Ads, Google Ads, Google Business Profile, website, WhatsApp",
           "Campaign drafts, captions, reels scripts; ElevenLabs voiceovers",
@@ -170,8 +170,8 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Market Intelligence",
     scope: "Competitor monitoring, public offers, local SEO and market opportunities",
     pages: [
-      { href: "/owner/competitors", label: "Competitors", roles: ["owner"], status: "planned", milestone: 6,
-        summary: "Public competitor activity within 3, 5 or 10 km of each branch.",
+      { href: "/owner/competitors", label: "Competitors", roles: ["owner"], status: "partial", milestone: 6,
+        summary: "Fictional demo competitors and observations are loaded. Live public research comes in Milestone 6.",
         features: [
           "Public websites, social content, Google listings, reviews, ad transparency",
           "Every observation carries its source and date",
@@ -184,8 +184,8 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Learning",
     scope: "Training academy, quizzes, skill assessments and career pathways",
     pages: [
-      { href: "/employee/training", label: "Training academy", roles: ALL, status: "planned", milestone: 7,
-        summary: "Role-based learning paths with quizzes and assessments.",
+      { href: "/employee/training", label: "Training academy", roles: ALL, status: "partial", milestone: 7,
+        summary: "Course catalogue is loaded. Enrolment, progress and assessments come in Milestone 7.",
         features: [
           "Hair, beauty, makeup, nails, lashes, Ayurveda, reception, management, sales",
           "Videos, quizzes, practical assignments, manager evaluations",

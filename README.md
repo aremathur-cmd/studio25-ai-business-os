@@ -30,7 +30,7 @@ See [`docs/architecture.md`](docs/architecture.md) for the folder map, write pat
 app/            employee · manager · owner · accountant screens, and api/ (section 18 endpoints)
 components/     ui · dashboards · charts · forms · mira
 lib/            modules (10-OS registry) · operations · payments · permissions · payroll · accounting · inventory · integrations · supabase · auth
-supabase/       migrations (run in order) · seed.sql · seed_phase2.sql · seed_milestone2.sql
+supabase/       migrations (run in order) · seed*.sql demo data
 n8n/workflows/  WF-01 … WF-35 as they are built
 tests/          unit · integration (database rules) · e2e
 docs/           blueprint · architecture · acceptance checklist
@@ -48,7 +48,8 @@ Password for all: shared separately by the owner.
 
 ## Database setup (new environment)
 Run, in order, in the Supabase SQL editor: every file in `supabase/migrations/`, then `seed.sql`,
-`seed_phase2.sql`, `seed_milestone2.sql`. Create logins with `npm run demo:users` (needs the secret key in
+`seed_phase2.sql`, `seed_milestone2.sql`, `seed_dataset.sql`, `seed_history_12m.sql`, `seed_recent_days.sql`
+(the last one during salon hours; it builds today's activity relative to the current time). Create logins with `npm run demo:users` (needs the secret key in
 `.env.local`, never in Vercel).
 
 ## Tests
