@@ -13,7 +13,7 @@ const GROUPS = [["service", "Service"], ["category", "Service category"], ["bran
 type Row = { key: string; label: string; services: number; gross_revenue: number; net_revenue: number; material_cost: number;
   labour_cost: number; other_cost: number; contribution: number; contribution_pct: number | null; material_pct: number | null };
 type Bridge = { service_net_revenue: number; material_cost: number; allocated_labour: number; direct_contribution: number;
-  retail_margin: number; unallocated_staff_cost: number; wastage: number; stock_count_adjustments: number;
+  retail_margin: number; unallocated_staff_cost: number; incentives: number; wastage: number; stock_count_adjustments: number;
   operating_result_before_overheads: number; not_yet_recorded: string[] };
 
 export default async function ProfitabilityPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; group?: string; branch?: string }> }) {
@@ -89,6 +89,7 @@ export default async function ProfitabilityPage({ searchParams }: { searchParams
               ["= Direct service contribution", b.direct_contribution, true],
               ["+ Retail product margin", b.retail_margin],
               ["− Staff cost not allocated to services (managers, reception, idle time)", -b.unallocated_staff_cost],
+              ["− Incentives and bonuses (approved payroll)", -Number(b.incentives ?? 0)],
               ["− Wastage", -b.wastage],
               ["± Stock count adjustments", b.stock_count_adjustments],
               ["= Operating result before overheads", b.operating_result_before_overheads, true],

@@ -2,7 +2,7 @@
 
 "We will not consider the OS ready merely because its dashboards look good."
 
-Status as of 5 December 2026. **Automated** = covered by `tests/integration/db-rules.test.sql` (30 checks) and `tests/integration/inventory.test.sql` (96 checks), all passing.
+Status as of 5 December 2026. **Automated** = covered by `tests/integration/db-rules.test.sql` (30 checks), `tests/integration/inventory.test.sql` (96 checks) and `tests/integration/payroll.test.sql` (60 checks), all passing.
 
 | # | Item | Status | How it is checked |
 |---|---|---|---|
@@ -15,11 +15,11 @@ Status as of 5 December 2026. **Automated** = covered by `tests/integration/db-r
 | 7 | Gmail evidence can be matched to a simulated payment | ⏳ Gmail integration milestone | Manual verification screen is live now |
 | 8 | Split payments reconcile correctly | ✅ Done | Automated: cash + UPI → paid; exception → partially paid |
 | 9 | Membership redemption reduces available entitlement | ⏳ Milestone 5 | |
-| 10 | Refunds correctly reverse relevant accounting and incentives | ⏳ Milestones 4–5 | Payment exceptions already reverse the invoice balance |
+| 10 | Refunds correctly reverse relevant accounting and incentives | 🟡 Partial | Automated: a voided invoice reverses its incentive in the next payroll; accounting reversal in Milestone 5 |
 | 11 | Manager can submit a reconciled day-end report | ✅ Done | Blocks unapproved / unbilled services; records cash count and variance |
 | 12 | Owner can approve and lock the day-end report | ✅ Done | Return with reason, resubmit, approve; locked days refuse changes |
-| 13 | Salary and incentives calculate according to configured policies | 🟡 Partial | Compensation master versioned by effective date; incentives in Milestone 4 |
-| 14 | Payroll approval generates correct salary statements | ⏳ Milestone 4 | |
+| 13 | Salary and incentives calculate according to configured policies | ✅ Done | Automated: progressive slabs and flat rates per role, versioned by month; only paid, verified services; each service counted once; loss of pay from attendance |
+| 14 | Payroll approval generates correct salary statements | ✅ Done | Automated: branch check → accountant → owner; payslips add up; advances recovered; approved months locked; staff see only their own payslip |
 | 15 | Stock transfers reconcile across both branches | ✅ Done | Automated: owner approval, sender dispatches (stock out), receiver receives (stock in), units converted |
 | 16 | Accounting journal entries balance | ⏳ Milestone 5 | |
 | 17 | Unauthorised users cannot access confidential salary data | ✅ Done | Automated: employees and managers see no salary rows |
@@ -27,4 +27,4 @@ Status as of 5 December 2026. **Automated** = covered by `tests/integration/db-r
 | 19 | MIRA retrieves correct authorised business data | ⏳ Milestone 7 | |
 | 20 | Backup and restoration procedures are tested | ⏳ Milestone 8 | |
 
-**Done: 11 · Partial: 1 · Planned: 8**
+**Done: 13 · Partial: 1 · Planned: 6**

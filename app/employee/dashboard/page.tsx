@@ -6,6 +6,11 @@ import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatINR, formatLakh, formatTime, istStartOfDay, istStartOfMonth } from "@/lib/format";
 
+function earningsTotal(e: unknown): number {
+  const x = (e ?? {}) as Record<string, number>;
+  return Number(x.service_incentive ?? 0) + Number(x.retail_incentive ?? 0) + Number(x.performance_bonus ?? 0) + Number(x.attendance_bonus ?? 0);
+}
+
 export const dynamic = "force-dynamic";
 
 type Entry = {
@@ -34,7 +39,7 @@ export default async function EmployeeDashboard() {
   const monthStart = istStartOfMonth();
   const dayStart = istStartOfDay();
 
-  const [{ data: employee }, { data: entriesData }] = await Promise.all([
+  const [{ data: employee }, { data: entriesData }, { data: earnings }] = await Promise.all([
     supabase.from("employees").select("first_name, designations(name, service_categories)").eq("id", ctx.employeeId).maybeSingle(),
     supabase
       .from("service_entries")
@@ -42,6 +47,7 @@ export default async function EmployeeDashboard() {
       .eq("performed_by", ctx.employeeId)
       .gte("performed_at", monthStart)
       .order("performed_at", { ascending: false }),
+    supabase.rpc("my_earnings", { p_month: null }),
   ]);
 
   const entries = (entriesData ?? []) as unknown as Entry[];
@@ -63,7 +69,7 @@ export default async function EmployeeDashboard() {
         <StatCard label="Today's services" value={String(today.length)} />
         <StatCard label="Today approved" value={formatINR(approvedToday)} hint={pendingToday ? `${formatINR(pendingToday)} awaiting approval` : undefined} tone="emerald" />
         <StatCard label="Month approved" value={formatLakh(monthApproved)} hint={`${monthCount} services`} tone="gold" />
-        <StatCard label="Incentives" value="Milestone 4" hint="Calculated once payroll rules are set" />
+        <StatCard label="Incentives so far" value={formatINR(earningsTotal(earnings))} hint="Provisional · paid and verified services" />
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-5">
