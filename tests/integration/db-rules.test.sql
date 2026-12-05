@@ -68,7 +68,9 @@ declare
   M51 uuid := 'a0000000-0000-0000-0000-000000000004';
   b2 uuid := (select id from public.branches where code = 'S25-002');
   vis uuid; entry uuid; inv uuid; d date := private.ist_date(now());
-  colleague uuid := (select id from public.employees where employee_code = 'S25-002-E05');
+  colleague uuid := (select e.id from public.employees e join public.branches b on b.id = e.branch_id
+                      where b.code = 'S25-002' and e.active and e.employee_code not in ('S25-002-E01', 'S25-002-E04')
+                      order by e.employee_code limit 1);
 begin
   -- 1. Employee sees only own records
   perform pg_temp.check_value('Employee sees only own service entries', A,

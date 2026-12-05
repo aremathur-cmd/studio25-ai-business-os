@@ -228,11 +228,11 @@ with plan as (
        limit 1
     ) sub on (p.sku like 'COL-_-%' or p.sku like 'GEL-%' or p.sku like 'MUP-FD%')
    where e.org_id = '00000000-0000-0000-0000-000000000025'
-     and e.performed_at >= ((date '2026-06-06')::timestamp at time zone 'Asia/Kolkata')
+     and e.performed_at >= ((date '2026-11-06')::timestamp at time zone 'Asia/Kolkata')
      and e.performed_at <  ((date '2026-12-06')::timestamp at time zone 'Asia/Kolkata')
      and e.performed_at < now()
 ), use as (
-  select branch_id, product_id, sum(qty) / 183.0 as daily from plan group by 1, 2
+  select branch_id, product_id, sum(qty) / 30.0 as daily from plan group by 1, 2
 )
 update public.branch_stock s
    set min_level = greatest(ceil(u.daily * 10 / p.pack_size), 1) * p.pack_size,

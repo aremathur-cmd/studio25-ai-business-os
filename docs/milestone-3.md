@@ -15,9 +15,12 @@ Consumption is recorded when the service is logged and does not depend on paymen
 resubmission harmless.
 
 ## Demo data
-`scripts/generate-inventory-seed.py` writes `supabase/seed_inventory_1_setup.sql`, six month files and
-`seed_inventory_3_finish.sql`. Run once, in order, after migrations 8–10. On the live project the month files were
-run through a temporary function with the same body (`private.seed_inventory_month`), removed afterwards.
+The demo is kept small: one month (6 Nov – 5 Dec 2026), 250 customers, about 900 services and 16 staff (4 per
+branch). `supabase/maintenance/2026-12-05_reduce_demo_data.sql` trimmed the earlier six-month set to this size.
+`scripts/generate-inventory-seed.py` writes `supabase/seed_inventory_1_setup.sql`, one month file
+(`seed_inventory_2_202611.sql`) and `seed_inventory_3_finish.sql`. Run once, in order, after migrations 8–10. On the
+live project the month file was run through a temporary function with the same body
+(`private.seed_inventory_month`), removed afterwards.
 
 ## Contribution vs profit
 Service contribution = net revenue excl. GST − actual material cost − allocated direct labour (fixed salary shared by

@@ -4,9 +4,9 @@ declare
   v_org   uuid := '00000000-0000-0000-0000-000000000025';
   v_owner uuid := (select id from public.profiles where org_id = '00000000-0000-0000-0000-000000000025' and role = 'owner' order by id limit 1);
   v_today date := private.ist_date(now());
-  v_first boolean := false;
+  v_first boolean := true;
   v_last  date := date '2026-11-21';
-  v_audit date := null::date;
+  v_audit date := date '2026-11-20';
   per record; v_s date; v_e date; v_day date; r record; g record; v_id uuid; v_id2 uuid; v_no text; v_val numeric;
   v_n int; v_at timestamptz; v_partial boolean;
 begin
@@ -130,9 +130,9 @@ begin
         v_n := v_n + 1;
         perform private.post_movement(v_org, r.branch_id, r.product_id, 'opening', r.pack_size * (1 + v_n % 2), v_s - 1,
           'opening_balance', null, r.unit_cost, 'Older stock carried at go-live', 'OLD-' || r.sku || '-' || v_n,
-          case when v_n <= 5 then (array[date '2026-07-20', date '2026-08-25', date '2026-09-14', date '2026-10-10', date '2026-10-28'])[v_n]
+          case when v_n <= 5 then (array[date '2026-11-10', date '2026-11-13', date '2026-11-16', date '2026-11-19', date '2026-11-22'])[v_n]
                when v_n <= 15 then date '2026-12-09' + (v_n - 6) * 5
-               else (array[date '2026-11-24', date '2026-11-29', date '2026-12-02'])[v_n - 15] end,
+               else (array[date '2026-11-26', date '2026-11-29', date '2026-12-02'])[v_n - 15] end,
           null, (v_s - 1 + time '09:00') at time zone 'Asia/Kolkata');
       end loop;
     else
@@ -270,7 +270,7 @@ begin
 
       -- Older batches that expired yesterday are written off
       for r in select b.* from public.stock_batches b
-                where b.org_id = v_org and b.batch_no like 'OLD-%' and b.expiry_date = v_day - 1 and b.qty_remaining > 0 and v_day < date '2026-11-15' loop
+                where b.org_id = v_org and b.batch_no like 'OLD-%' and b.expiry_date = v_day - 1 and b.qty_remaining > 0 and v_day < date '2026-11-25' loop
         v_id := gen_random_uuid();
         v_val := private.post_movement(v_org, r.branch_id, r.product_id, 'wastage', -r.qty_remaining, v_day, 'wastage', v_id,
                    null, 'expired: batch ' || r.batch_no, null, null, r.id, (v_day + time '10:00') at time zone 'Asia/Kolkata');

@@ -3,7 +3,7 @@
 scripts/inventory-seed/.  Output (run in this order, once, after migrations 8–9):
 
   supabase/seed_inventory_1_setup.sql      catalogue, BOMs, supplier prices, levels
-  supabase/seed_inventory_2_YYYYMM.sql     six month-sized files, posted in date order
+  supabase/seed_inventory_2_YYYYMM.sql     one file per month, posted in date order
   supabase/seed_inventory_3_finish.sql     invoices, reviews and today's open work
 
 Each file is small enough to run as one statement batch (e.g. the Supabase SQL
@@ -38,13 +38,13 @@ def render(sql: str) -> str:
 def main() -> None:
     (OUT / "seed_inventory_1_setup.sql").write_text(render((TPL / "setup.sql").read_text()))
 
-    starts = [dt.date(2026, m, 6) for m in range(6, 13)] + [dt.date(2026, 12, 6)]
+    starts = [dt.date(2026, 11, 6), dt.date(2026, 12, 6)]   # one month of demo history (reduced on 5 Dec 2026)
     tpl = (TPL / "period.sql").read_text()
-    for i in range(6):
+    for i in range(len(starts) - 1):
         a, b = starts[i], starts[i + 1]
         mid = dt.date(a.year, a.month, 21)
         sql = (tpl.replace("@@FIRST@@", "true" if i == 0 else "false")
-                  .replace("@@AUDIT@@", "date '2026-10-15'" if a.month == 10 else "null::date")
+                  .replace("@@AUDIT@@", "date '2026-11-20'")
                   .replace("@@FROM@@", a.isoformat()).replace("@@MID@@", mid.isoformat()).replace("@@TO@@", b.isoformat()))
         sql = sql.replace("@@PLAN@@", plan("v_s", "v_e"))
         (OUT / f"seed_inventory_2_{a:%Y%m}.sql").write_text(hashes(sql))

@@ -191,9 +191,9 @@ update public.branch_stock s set min_level = 2, max_level = 6
   from public.products p where p.id = s.product_id and p.category = 'Styling';
 
 with plan as (
-@@PLAN:2026-06-06:2026-12-06@@
+@@PLAN:2026-11-06:2026-12-06@@
 ), use as (
-  select branch_id, product_id, sum(qty) / 183.0 as daily from plan group by 1, 2
+  select branch_id, product_id, sum(qty) / 30.0 as daily from plan group by 1, 2
 )
 update public.branch_stock s
    set min_level = greatest(ceil(u.daily * 10 / p.pack_size), 1) * p.pack_size,
