@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * the "x-mira-token" header (or "Authorization: Bearer …"). The token is checked in the database,
  * where every rule lives; this route only forwards. No service key is used.
  */
-const TOOLS = new Set(["branches", "services", "offers", "availability", "book", "callback", "escalate", "end_call"]);
+const TOOLS = new Set(["branches", "services", "offers", "treatment_info", "availability", "book", "callback", "escalate", "end_call"]);
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;

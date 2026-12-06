@@ -35,6 +35,7 @@ Costs: ElevenLabs and Exotel are paid services. Nothing is bought or switched on
 | `branches` | `{}` | name, address, landmark, hours, phone, map link per branch |
 | `services` | `{"query": "smoothing"}` or `{"category": "COLOUR"}` | services, duration, `price_from` (null unless allowed), `needs_person` |
 | `offers` | `{"branch_code": "S25-002"}` | current approved offers and price lists only |
+| `treatment_info` | `{"query": "protein treatment"}` | up to 3 approved treatment-guide entries: what it is, good for, cautions, visit, lasts, aftercare, comparison; or `say_if_empty` |
 | `availability` | `{"branch_code", "service_id", "date": "2026-12-08"}` | up to 8 free times; or `needs_person` |
 | `book` | `{"branch_code", "service_id", "starts_at", "phone", "name", "notes"?}` | `ref` and time; or a hand-over |
 | `callback` | `{"branch_code", "phone", "name", "reason", "when"?}` | callback task created |
@@ -69,3 +70,10 @@ The caller's number is {{phone}}; this line belongs to branch {{branch_code}}.
   from the app (AI Receptionist → Connection tokens) before testing.
 - No phone number attached. Going live = attach an Exotel number per branch, pass `phone` and `branch_code`, remove the fixed
   `test` value from each tool, and turn MIRA on in the app.
+
+## Treatment guide (MIRA's technical answers)
+Sales → Assets & Branch Info → **Treatment guide**. Owner-approved entries (topic, words callers use incl. Hinglish, what it is,
+good for, cautions, visit length, how long it lasts, aftercare, comparison). MIRA answers treatment questions only from approved
+entries, always mentions the caution, never gives medical advice, and offers a consultation. 14 starter entries were added as
+**drafts** (`supabase/seed_treatment_guides.sql`), written in the style of studio25salons.com; approve each after reading.
+Unknown topics get "our stylist can explain it in a consultation" plus a callback offer.

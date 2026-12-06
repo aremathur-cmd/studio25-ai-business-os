@@ -6,13 +6,16 @@ import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatBusinessDate, formatDate } from "@/lib/format";
 import { ASSET_KINDS, ASSET_LABEL } from "@/lib/crm";
-import { assetStatusAction, branchProfileAction, saveAssetAction } from "@/lib/crm/actions";
+import { assetStatusAction, branchProfileAction, guideStatusAction, saveAssetAction, saveGuideAction } from "@/lib/crm/actions";
 
 export const dynamic = "force-dynamic";
 
 type Asset = { id: string; branch_id: string | null; kind: string; title: string; url: string; service_category: string | null; language: string;
   share_text: string | null; valid_from: string | null; valid_to: string | null; status: string; source: string | null; share_count: number;
   approved_at: string | null; notes: string | null };
+type Guide = { id: string; topic: string; aliases: string[]; service_category: string | null; related_services: string[]; what_it_is: string;
+  good_for: string | null; not_for: string | null; session: string | null; lasts: string | null; aftercare: string | null; compare: string | null;
+  status: string; source: string | null; approved_at: string | null };
 type Profile = { branch_id: string; address: string | null; landmark: string | null; maps_url: string | null; review_url: string | null;
   phone: string | null; whatsapp: string | null; email: string | null; hours_note: string | null; parking: string | null; directions: string | null;
   source: string | null; verified_at: string | null; updated_at: string };
@@ -27,19 +30,23 @@ function state(a: Asset, today: string): { label: string; tone: string } {
   return { label: a.valid_to ? `Live until ${formatBusinessDate(a.valid_to)}` : "Live", tone: "text-emerald" };
 }
 
-export default async function AssetsPage({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string; edit?: string }> }) {
+export default async function AssetsPage({ searchParams }: { searchParams: Promise<{ tab?: string; kind?: string; edit?: string; g?: string }> }) {
   const ctx = await requireRole("owner", "manager", "receptionist");
   const q = await searchParams;
-  const tab = q.tab === "branches" ? "branches" : "library";
+  const tab = q.tab === "branches" ? "branches" : q.tab === "guide" ? "guide" : "library";
   const canEdit = ctx.role === "owner" || ctx.role === "manager";
   const isOwner = ctx.role === "owner";
   const sb = await createClient();
-  const [{ data: aRows }, { data: pRows }, { data: cats }] = await Promise.all([
+  const [{ data: aRows }, { data: pRows }, { data: cats }, { data: gRows }] = await Promise.all([
     sb.from("marketing_assets").select("id, branch_id, kind, title, url, service_category, language, share_text, valid_from, valid_to, status, source, share_count, approved_at, notes")
       .neq("status", "retired").order("kind").order("title"),
     sb.from("branch_profiles").select("*"),
     sb.from("service_categories").select("code, name").order("name"),
+    sb.from("treatment_guides").select("id, topic, aliases, service_category, related_services, what_it_is, good_for, not_for, session, lasts, aftercare, compare, status, source, approved_at")
+      .neq("status", "retired").order("topic"),
   ]);
+  const guides = (gRows ?? []) as Guide[];
+  const editGuide = q.g ? guides.find((g) => g.id === q.g) : undefined;
   const assets = (aRows ?? []) as Asset[];
   const profiles = new Map(((pRows ?? []) as Profile[]).map((p) => [p.branch_id, p]));
   const catName = new Map(((cats ?? []) as { code: string; name: string }[]).map((c) => [c.code, c.name]));
@@ -55,9 +62,79 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
       <nav className="mb-5 flex gap-4 text-sm">
         <Link href="/sales/assets" className={tab === "library" ? "font-semibold underline" : "text-charcoal/60"}>Asset library</Link>
         <Link href="/sales/assets?tab=branches" className={tab === "branches" ? "font-semibold underline" : "text-charcoal/60"}>Branch information</Link>
+        <Link href="/sales/assets?tab=guide" className={tab === "guide" ? "font-semibold underline" : "text-charcoal/60"}>Treatment guide</Link>
       </nav>
 
-      {tab === "library" ? (
+      {tab === "guide" ? (
+        <div className="grid gap-6 xl:grid-cols-3">
+          <section className="card p-5 xl:col-span-2">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-semibold">Treatment guide</h2>
+              <span className="text-xs text-charcoal/50">{guides.filter((g) => g.status === "approved").length} approved · {guides.filter((g) => g.status === "draft").length} drafts</span>
+            </div>
+            <p className="mb-3 text-xs text-charcoal/50">What MIRA says when callers ask about a treatment (e.g. &ldquo;protein treatment kya hota hai?&rdquo;). She uses approved entries only, gives general information, mentions the cautions, and offers a consultation. Read each draft before approving.</p>
+            <ul className="divide-y divide-black/5">
+              {guides.length === 0 && <li className="py-3 text-sm text-charcoal/50">No entries yet.</li>}
+              {guides.map((g) => (
+                <li key={g.id} className="py-3 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="font-medium">{g.topic} <span className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] ${g.status === "approved" ? "bg-emerald-soft text-emerald" : "bg-gold-soft text-[#7a6440]"}`}>{g.status === "approved" ? "Approved" : "Draft"}</span></p>
+                    {canEdit && (
+                      <div className="flex gap-2 text-xs">
+                        <Link href={`/sales/assets?tab=guide&g=${g.id}`} className="underline">Edit</Link>
+                        {isOwner && g.status === "draft" && (
+                          <ActionForm action={guideStatusAction}><input type="hidden" name="id" value={g.id} /><input type="hidden" name="status" value="approved" />
+                            <SubmitButton className="text-xs text-emerald underline">Approve</SubmitButton></ActionForm>
+                        )}
+                        {isOwner && (
+                          <ActionForm action={guideStatusAction}><input type="hidden" name="id" value={g.id} /><input type="hidden" name="status" value="retired" />
+                            <SubmitButton className="text-xs text-rose underline">Retire</SubmitButton></ActionForm>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-1 text-charcoal/80">{g.what_it_is}</p>
+                  <dl className="mt-1 grid gap-x-4 gap-y-0.5 text-xs text-charcoal/60 sm:grid-cols-2">
+                    {g.good_for && <div><dt className="inline font-medium">Good for: </dt><dd className="inline">{g.good_for}</dd></div>}
+                    {g.not_for && <div><dt className="inline font-medium text-rose">Check first: </dt><dd className="inline">{g.not_for}</dd></div>}
+                    {g.session && <div><dt className="inline font-medium">Visit: </dt><dd className="inline">{g.session}</dd></div>}
+                    {g.lasts && <div><dt className="inline font-medium">Lasts: </dt><dd className="inline">{g.lasts}</dd></div>}
+                    {g.aftercare && <div className="sm:col-span-2"><dt className="inline font-medium">Aftercare: </dt><dd className="inline">{g.aftercare}</dd></div>}
+                    {g.compare && <div className="sm:col-span-2"><dt className="inline font-medium">Compared with others: </dt><dd className="inline">{g.compare}</dd></div>}
+                    <div className="sm:col-span-2 text-[11px] text-charcoal/40">Callers may say: {g.aliases.join(", ") || "—"}{g.related_services.length ? ` · services: ${g.related_services.join(", ")}` : ""}{g.source ? ` · ${g.source}` : ""}</div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {canEdit && (
+            <section className="card p-5">
+              <h2 className="mb-1 font-semibold">{editGuide ? `Edit: ${editGuide.topic}` : "Add an entry"}</h2>
+              <p className="mb-3 text-xs text-charcoal/50">Simple words, no prices, no promises. {isOwner ? "Tick approve to let MIRA use it." : "The owner approves it."}</p>
+              <ActionForm key={editGuide?.id ?? "new"} action={saveGuideAction} className="space-y-2">
+                {editGuide && <input type="hidden" name="id" value={editGuide.id} />}
+                <input name="topic" required placeholder="Topic, e.g. Protein treatment" defaultValue={editGuide?.topic} className="field" />
+                <input name="aliases" placeholder="Words callers use, comma separated (protein, baal kamzor)" defaultValue={editGuide?.aliases.join(", ")} className="field" />
+                <select name="category" className="field" defaultValue={editGuide?.service_category ?? ""}>
+                  <option value="">No category</option>
+                  {((cats ?? []) as { code: string; name: string }[]).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+                </select>
+                <input name="related" placeholder="Our services, comma separated (Hair spa, Bond-repair treatment)" defaultValue={editGuide?.related_services.join(", ")} className="field" />
+                <textarea name="whatItIs" required rows={3} placeholder="What it is" defaultValue={editGuide?.what_it_is} className="field" />
+                <textarea name="goodFor" rows={2} placeholder="Good for" defaultValue={editGuide?.good_for ?? ""} className="field" />
+                <textarea name="notFor" rows={2} placeholder="Check first / not for (pregnancy, allergies, scalp problems…)" defaultValue={editGuide?.not_for ?? ""} className="field" />
+                <input name="session" placeholder="How long the visit takes" defaultValue={editGuide?.session ?? ""} className="field" />
+                <input name="lasts" placeholder="How long results last" defaultValue={editGuide?.lasts ?? ""} className="field" />
+                <textarea name="aftercare" rows={2} placeholder="Aftercare" defaultValue={editGuide?.aftercare ?? ""} className="field" />
+                <textarea name="compare" rows={2} placeholder="How it differs from similar treatments" defaultValue={editGuide?.compare ?? ""} className="field" />
+                {isOwner && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="approve" defaultChecked={editGuide?.status === "approved"} /> Approve for MIRA</label>}
+                <SubmitButton>{editGuide ? "Save changes" : "Add entry"}</SubmitButton>
+                {editGuide && <Link href="/sales/assets?tab=guide" className="ml-3 text-xs underline">Cancel</Link>}
+              </ActionForm>
+            </section>
+          )}
+        </div>
+      ) : tab === "library" ? (
         <>
           <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard label="Live, can be shared" value={String(live.length)} tone="emerald" />

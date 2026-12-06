@@ -177,7 +177,7 @@ export async function saveBranchProfile(sb: SupabaseClient, raw: unknown) {
 }
 
 // ---------------------------------------------------------------- Phase D: MIRA and the call log
-export const MIRA_TOOLS = ["branches", "services", "offers", "availability", "book", "callback", "escalate", "end_call"] as const;
+export const MIRA_TOOLS = ["branches", "services", "offers", "treatment_info", "availability", "book", "callback", "escalate", "end_call"] as const;
 export const CALL_OUTCOMES = ["booked", "info_given", "callback", "transferred", "escalated", "no_answer", "spam", "other"] as const;
 export const OUTCOME_LABEL: Record<string, string> = {
   booked: "Booked", info_given: "Information given", callback: "Callback arranged", transferred: "Transferred to staff",
@@ -214,4 +214,25 @@ export async function logCall(sb: SupabaseClient, raw: unknown) {
   const d = p.data;
   return rpc<{ id: string }>(sb, "log_call", { p: { direction: d.direction, lead_id: d.leadId ?? null, phone: d.phone ?? null,
     branch_id: d.branchId ?? null, outcome: d.outcome, duration_min: d.durationMin ?? null, summary: d.summary } });
+}
+
+// ---------------------------------------------------------------- Treatment guide (MIRA's technical answers)
+const list = (s?: string) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+
+export async function saveGuide(sb: SupabaseClient, raw: unknown) {
+  const t = (n: number) => z.string().trim().max(n).optional();
+  const p = z.object({ id: uuid.optional(), topic: z.string().trim().min(2, "Give the topic.").max(80), aliases: t(500),
+    category: z.string().max(20).optional(), related: t(500), whatItIs: z.string().trim().min(10, "Explain what it is.").max(800),
+    goodFor: t(500), notFor: t(500), session: t(200), lasts: t(200), aftercare: t(600), compare: t(600), approve: z.boolean().default(false) }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  const d = p.data;
+  return rpc<{ id: string; status: string }>(sb, "save_treatment_guide", { p: { id: d.id ?? null, topic: d.topic, aliases: list(d.aliases),
+    service_category: d.category ?? null, related_services: list(d.related), what_it_is: d.whatItIs, good_for: d.goodFor, not_for: d.notFor,
+    session: d.session, lasts: d.lasts, aftercare: d.aftercare, compare: d.compare, approve: d.approve } });
+}
+
+export async function setGuideStatus(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid, status: z.enum(["approved", "retired"]) }).safeParse(raw);
+  if (!p.success) return invalid("Check the form.");
+  return rpc(sb, "set_guide_status", { p_id: p.data.id, p_status: p.data.status });
 }

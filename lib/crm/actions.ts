@@ -298,3 +298,24 @@ export async function logCallAction(_p: ActionState, f: FormData): Promise<Actio
   refresh(str(f, "leadId"));
   return { success: "Call recorded." };
 }
+
+// ---------------------------------------------------------------- Treatment guide
+export async function saveGuideAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const ctx = await requireRole("owner", "manager");
+  const r = await crm.saveGuide(await createClient(), {
+    id: str(f, "id"), topic: str(f, "topic"), aliases: str(f, "aliases"), category: str(f, "category"), related: str(f, "related"),
+    whatItIs: str(f, "whatItIs"), goodFor: str(f, "goodFor"), notFor: str(f, "notFor"), session: str(f, "session"), lasts: str(f, "lasts"),
+    aftercare: str(f, "aftercare"), compare: str(f, "compare"), approve: ctx.role === "owner" && f.get("approve") === "on",
+  });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/assets");
+  return { success: r.data.status === "approved" ? "Saved and approved: MIRA can use it." : "Saved as a draft: the owner approves it before MIRA uses it." };
+}
+
+export async function guideStatusAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.setGuideStatus(await createClient(), { id: str(f, "id"), status: str(f, "status") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/assets");
+  return { success: str(f, "status") === "approved" ? "Approved: MIRA can use it." : "Retired." };
+}

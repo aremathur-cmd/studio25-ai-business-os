@@ -202,6 +202,28 @@ begin
   perform pg_temp.check_value('Stylist sees no calls', A, $q$select count(*)::text from call_logs$q$, '0');
   perform pg_temp.check('Stylist cannot log calls', A, $q$select log_call('{"summary":"x"}')$q$, 'permission');
 
+  -- ---------- Treatment guide ----------
+  perform pg_temp.check('Manager writes a guide entry', M, $q$select save_treatment_guide('{"topic":"T Protein treatment","aliases":["Protein","baal kamzor"],"service_category":"TREAT","what_it_is":"Adds protein to strengthen weak hair.","not_for":"Scalp problems: see a doctor.","approve":true}')$q$);
+  perform pg_temp.check_value('Manager''s entry is a draft even if marked approve', null, $q$select status from treatment_guides where topic = 'T Protein treatment'$q$, 'draft');
+  perform pg_temp.check_value('MIRA does not use drafts', null,
+    format($q$select jsonb_array_length(mira_tool(%L, 'treatment_info', '{"query":"protein"}')->'guides')::text$q$, v_tok), '0');
+  perform pg_temp.check_value('Nothing found: MIRA offers a consultation', null,
+    format($q$select (mira_tool(%L, 'treatment_info', '{"query":"protein"}')->>'say_if_empty') like '%%consultation%%'$q$, v_tok)::text, 'true');
+  perform pg_temp.check('Manager cannot approve', M, $q$select set_guide_status(id, 'approved') from treatment_guides where topic = 'T Protein treatment'$q$, 'permission');
+  perform pg_temp.check('Owner approves', O, $q$select set_guide_status(id, 'approved') from treatment_guides where topic = 'T Protein treatment'$q$);
+  perform pg_temp.check_value('MIRA finds it by topic', null,
+    format($q$select mira_tool(%L, 'treatment_info', '{"query":"protein treatment"}')->'guides'->0->>'topic'$q$, v_tok), 'T Protein treatment');
+  perform pg_temp.check_value('MIRA finds it by a Hinglish word', null,
+    format($q$select mira_tool(%L, 'treatment_info', '{"query":"baal kamzor hai"}')->'guides'->0->>'topic'$q$, v_tok), 'T Protein treatment');
+  perform pg_temp.check_value('Cautions and rules come with the answer', null,
+    format($q$select ((r->'guides'->0->>'not_for') is not null and r->>'rules' like '%%never medical advice%%')::text from (select mira_tool(%L, 'treatment_info', '{"query":"protein"}') r) x$q$, v_tok), 'true');
+  perform pg_temp.check('Manager edit sends it back to draft', M,
+    $q$select save_treatment_guide(jsonb_build_object('id', id, 'topic', topic, 'what_it_is', 'Changed wording for strengthening hair.')) from treatment_guides where topic = 'T Protein treatment'$q$);
+  perform pg_temp.check_value('Back to draft after a manager edit', null, $q$select status from treatment_guides where topic = 'T Protein treatment'$q$, 'draft');
+  perform pg_temp.check('Receptionist cannot write guides', D, $q$select save_treatment_guide('{"topic":"X","what_it_is":"Something long enough"}')$q$, 'permission');
+  perform pg_temp.check_value('Receptionist sees only approved guides', D, $q$select count(*)::text from treatment_guides where status <> 'approved'$q$, '0');
+  perform pg_temp.check_value('Stylist can read approved guides', A, $q$select count(*) filter (where status <> 'approved')::text from treatment_guides$q$, '0');
+
   -- ---------- Revoke ----------
   perform pg_temp.check('Owner revokes the token', O, format($q$select revoke_agent_token(id) from agent_tokens where token_hint = %L$q$, right(v_tok, 4)));
   perform pg_temp.check_value('Revoked token refused', null, format($q$select mira_tool(%L, 'branches', '{"test":true}')->>'error'$q$, v_tok), 'Not authorised');
