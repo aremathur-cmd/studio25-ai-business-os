@@ -13,14 +13,14 @@ import { LeadBadges } from "@/components/crm/LeadBadges";
 export const dynamic = "force-dynamic";
 
 export type LeadRow = { id: string; lead_no: string; full_name: string; phone: string; stage: string; temperature: string; score: number;
-  high_value: boolean; est_value: number; service_interest: string | null; service_category: string | null; next_action: string | null;
+  high_value: boolean; is_spam: boolean; spam_flags: string[]; est_value: number; service_interest: string | null; service_category: string | null; next_action: string | null;
   next_action_at: string | null; created_at: string; source_code: string; branch_id: string | null; assigned_to: string | null; is_demo: boolean };
 
 export default async function LeadInbox({ searchParams }: { searchParams: Promise<{ stage?: string; temp?: string; branch?: string; q?: string; show?: string }> }) {
   const ctx = await requireRole("owner", "manager", "receptionist");
   const p = await searchParams;
   const sb = await createClient();
-  let query = sb.from("leads").select("id, lead_no, full_name, phone, stage, temperature, score, high_value, est_value, service_interest, service_category, next_action, next_action_at, created_at, source_code, branch_id, assigned_to, is_demo")
+  let query = sb.from("leads").select("id, lead_no, full_name, phone, stage, temperature, score, high_value, is_spam, spam_flags, est_value, service_interest, service_category, next_action, next_action_at, created_at, source_code, branch_id, assigned_to, is_demo")
     .order("created_at", { ascending: false }).limit(300);
   if (p.stage) query = query.eq("stage", p.stage);
   else if (p.show !== "all") query = query.not("stage", "in", `(${CLOSED.join(",")})`);

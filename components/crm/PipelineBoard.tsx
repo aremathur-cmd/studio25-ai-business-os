@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { BOARD, DROP_STAGE, STAGE_LABEL } from "@/lib/crm/rules";
 import { dropLead } from "@/lib/crm/actions";
 
-export type Card = { id: string; full_name: string; stage: string; temperature: string; high_value: boolean; est_value: number;
+export type Card = { id: string; full_name: string; stage: string; temperature: string; high_value: boolean; spam_flags?: string[]; est_value: number;
   interest: string; next: string | null; overdue: boolean };
 
 const TEMP: Record<string, string> = { hot: "border-l-rose", warm: "border-l-gold", cold: "border-l-charcoal/20" };
@@ -60,6 +60,7 @@ export function PipelineBoard({ cards: initial }: { cards: Card[] }) {
                     className={`cursor-grab rounded-xl border-l-4 bg-white p-2.5 text-sm shadow-sm ${TEMP[c.temperature] ?? ""}`}>
                     <Link href={`/sales/leads/${c.id}`} className="font-medium hover:underline">{c.full_name}</Link>
                     {c.high_value && <span className="ml-1 rounded-full bg-emerald-soft px-1.5 text-[10px] text-emerald">High value</span>}
+                    {(c.spam_flags?.length ?? 0) > 0 && <span className="ml-1 rounded-full bg-rose-soft px-1.5 text-[10px] text-rose" title={c.spam_flags?.join("; ")}>Possible spam</span>}
                     <p className="text-xs text-charcoal/60">{c.interest} · {inr.format(c.est_value)}</p>
                     <p className="text-[11px] text-charcoal/50">{STAGE_LABEL[c.stage]}</p>
                     {c.next && <p className={`text-[11px] ${c.overdue ? "text-rose" : "text-charcoal/50"}`}>{c.next}</p>}

@@ -13,7 +13,7 @@ import { attributeAction } from "@/lib/crm/actions";
 export const dynamic = "force-dynamic";
 
 type Overview = {
-  leads: number; today: number; hot: number; high_value_open: number; contacted: number; qualified: number; booked: number; converted: number;
+  leads: number; today: number; spam?: number; possible_spam?: number; hot: number; high_value_open: number; contacted: number; qualified: number; booked: number; converted: number;
   lost: number; pipeline_value: number; invoiced: number; collected: number; refunded: number; avg_response_min: number | null;
   overdue_followups: number; unattended: number; calls: number; missed_calls: number; whatsapp: number; stages: Record<string, number>;
   by_source: { source: string; leads: number; converted: number; revenue: number }[];
@@ -63,7 +63,7 @@ export default async function SalesCommandCentre({ searchParams }: { searchParam
         <StatCard label="Open pipeline value" value={formatLakh(o.pipeline_value)} hint="Estimated, not revenue" />
         <StatCard label="Average first response" value={o.avg_response_min === null || o.avg_response_min === undefined ? "—" : `${Math.round(o.avg_response_min / 60 * 10) / 10} h`} />
         <StatCard label="Overdue follow-ups" value={String(o.overdue_followups ?? 0)} tone={o.overdue_followups ? "gold" : "default"} hint={`${o.unattended ?? 0} new leads untouched > 30 min`} />
-        <StatCard label="Calls · missed · WhatsApp" value={`${o.calls ?? 0} · ${o.missed_calls ?? 0} · ${o.whatsapp ?? 0}`} hint="Recorded conversations" />
+        <StatCard label="Calls · missed · WhatsApp" value={`${o.calls ?? 0} · ${o.missed_calls ?? 0} · ${o.whatsapp ?? 0}`} hint={`Recorded conversations${o.spam || o.possible_spam ? ` · ${o.spam ?? 0} spam blocked, ${o.possible_spam ?? 0} to check (not counted)` : ""}`} />
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-3">

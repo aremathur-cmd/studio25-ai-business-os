@@ -11,7 +11,7 @@ import { completeFollowupAction, followupEngineAction } from "@/lib/crm/actions"
 export const dynamic = "force-dynamic";
 
 type Task = { id: string; kind: string; due_at: string; note: string | null; assigned_to: string | null;
-  leads: { id: string; full_name: string; phone: string; stage: string; temperature: string; high_value: boolean; service_interest: string | null } | null };
+  leads: { id: string; full_name: string; phone: string; stage: string; temperature: string; high_value: boolean; spam_flags: string[]; service_interest: string | null } | null };
 
 const ymd = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(iso));
 
@@ -20,11 +20,14 @@ export default async function FollowupCalendar({ searchParams }: { searchParams:
   const q = await searchParams;
   const sb = await createClient();
   let query = sb.from("followup_tasks")
-    .select("id, kind, due_at, note, assigned_to, leads(id, full_name, phone, stage, temperature, high_value, service_interest)")
+    .select("id, kind, due_at, note, assigned_to, leads(id, full_name, phone, stage, temperature, high_value, spam_flags, service_interest)")
     .eq("status", "open").lte("due_at", `${istDate(14)}T23:59:59+05:30`).order("due_at").limit(400);
   if (q.mine) query = query.eq("assigned_to", ctx.userId);
   const [{ data }, { data: people }] = await Promise.all([query, sb.from("profiles").select("id, full_name")]);
-  const tasks = (data ?? []) as unknown as Task[];
+  // Possible-spam callbacks go to the bottom of each day so real customers are called first
+  const flagged = (t: Task) => ((t.leads?.spam_flags?.length ?? 0) > 0 ? 1 : 0);
+  const tasks = ((data ?? []) as unknown as Task[]).map((t, i) => ({ t, i }))
+    .sort((a, b) => flagged(a.t) - flagged(b.t) || a.i - b.i).map((x) => x.t);
   const pname = new Map(((people ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   const today = istDate();
   const overdue = tasks.filter((t) => new Date(t.due_at).getTime() < Date.now());
@@ -64,6 +67,7 @@ export default async function FollowupCalendar({ searchParams }: { searchParams:
                   <Link href={`/sales/leads/${t.leads?.id}`} className="min-w-[10rem] flex-1 hover:underline">
                     <span className={`font-medium ${t.leads?.temperature === "hot" ? "text-rose" : ""}`}>{t.leads?.full_name}</span>
                     {t.leads?.high_value && <span className="ml-1 rounded-full bg-emerald-soft px-1.5 text-[10px] text-emerald">High value</span>}
+                    {(t.leads?.spam_flags?.length ?? 0) > 0 && <span className="ml-1 rounded-full bg-rose-soft px-1.5 text-[10px] text-rose" title={t.leads?.spam_flags.join("; ")}>Possible spam</span>}
                     <span className="block text-xs text-charcoal/50">{t.note ?? ""} · {t.leads?.service_interest ?? ""} · {STAGE_LABEL[t.leads?.stage ?? ""]} · {pname.get(t.assigned_to ?? "") ?? ""}</span>
                   </Link>
                   <ActionForm action={completeFollowupAction} className="flex gap-1">

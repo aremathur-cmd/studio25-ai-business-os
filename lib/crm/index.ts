@@ -110,3 +110,24 @@ export async function ingestMissedCall(sb: SupabaseClient, raw: unknown) {
 }
 
 export const runFollowupEngine = (sb: SupabaseClient) => rpc<{ scheduled: number; stopped: number }>(sb, "run_followup_engine", {});
+
+// ---------------------------------------------------------------- Spam and unwanted calls
+export async function markSpam(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ phone: z.string().max(20).optional(), leadId: uuid.optional(),
+    reason: z.string().trim().min(2, "Say why it is spam.").max(200) }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  if (!p.data.phone && !p.data.leadId) return invalid("Enter the number to block.");
+  return rpc<{ phone: string; leads_closed: number }>(sb, "mark_spam", { p_phone: p.data.phone ?? null, p_reason: p.data.reason, p_lead: p.data.leadId ?? null });
+}
+
+export async function unblockNumber(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ phone: z.string().min(3).max(20) }).safeParse(raw);
+  if (!p.success) return invalid("Choose a number.");
+  return rpc<{ phone: string }>(sb, "unblock_number", { p_phone: p.data.phone });
+}
+
+export async function clearSpamFlags(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid }).safeParse(raw);
+  if (!p.success) return invalid("Check the form.");
+  return rpc(sb, "clear_spam_flags", { p_lead: p.data.id });
+}

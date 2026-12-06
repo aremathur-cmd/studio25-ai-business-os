@@ -160,7 +160,7 @@ export async function missedCallAction(_p: ActionState, f: FormData): Promise<Ac
   refreshB(r.data.lead_id ?? undefined);
   const msg: Record<string, string> = {
     callback_scheduled: "Lead updated and a callback task created.", merged: "Added to the existing callback; no second call.",
-    suppressed: "Number is on the do-not-contact list; no callback.", invalid_number: "Not a valid mobile number; recorded only.",
+    suppressed: "Number is on the do-not-contact list; no callback.", blocked_spam: "Blocked as spam; recorded only, no callback.", invalid_number: "Not a valid mobile number; recorded only.",
   };
   return { success: r.data.replay ? "Already recorded." : msg[r.data.outcome] ?? r.data.outcome };
 }
@@ -172,4 +172,34 @@ export async function followupEngineAction(_p: ActionState, _f: FormData): Promi
   if (!r.ok) return { error: r.error };
   refresh();
   return { success: `${r.data.scheduled} follow-up(s) scheduled; ${r.data.stopped} lead(s) stopped at the attempt limit.` };
+}
+
+// ---------------------------------------------------------------- Spam and unwanted calls
+function refreshSpam(id?: string) {
+  refresh(id);
+  revalidatePath("/sales/missed-calls");
+}
+
+export async function markSpamAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.markSpam(await createClient(), { phone: str(f, "phone"), leadId: str(f, "leadId"), reason: str(f, "reason") ?? "" });
+  if (!r.ok) return { error: r.error };
+  refreshSpam(str(f, "leadId"));
+  return { success: `${r.data.phone} blocked. ${r.data.leads_closed} open lead(s) closed; no callbacks will be made.` };
+}
+
+export async function unblockAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.unblockNumber(await createClient(), { phone: str(f, "phone") ?? "" });
+  if (!r.ok) return { error: r.error };
+  refreshSpam();
+  return { success: `${r.data.phone} unblocked. A new call or enquiry will create a fresh lead.` };
+}
+
+export async function notSpamAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.clearSpamFlags(await createClient(), { id: str(f, "id") });
+  if (!r.ok) return { error: r.error };
+  refreshSpam(str(f, "id"));
+  return { success: "Warning cleared." };
 }

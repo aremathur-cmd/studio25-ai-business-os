@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatBusinessDate, formatDate, formatINR, formatTime } from "@/lib/format";
 import { isOpen, STAGE_LABEL } from "@/lib/crm";
 import {
-  assignLeadAction, completeFollowupAction, consentAction, followupAction, logActivityAction, moveLeadAction,
+  assignLeadAction, completeFollowupAction, consentAction, followupAction, logActivityAction, markSpamAction, moveLeadAction, notSpamAction,
 } from "@/lib/crm/actions";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ type Lead = { id: string; lead_no: string; full_name: string; phone: string; wha
   branch_id: string | null; source_code: string; ad_name: string | null; service_category: string | null; service_interest: string | null;
   budget: number | null; est_value: number; preferred_at: string | null; stage: string; score: number; temperature: string; high_value: boolean;
   assigned_to: string | null; next_action: string | null; next_action_at: string | null; last_contact_at: string | null; contact_attempts: number;
-  inbound_replies: number; objections: string[]; customer_id: string | null; lost_reason: string | null; is_demo: boolean; created_at: string;
+  inbound_replies: number; objections: string[]; is_spam: boolean; spam_flags: string[]; customer_id: string | null; lost_reason: string | null; is_demo: boolean; created_at: string;
   campaigns: { name: string; channel: string } | null; lead_sources: { name: string } | null };
 type Activity = { id: number; kind: string; summary: string; created_at: string; actor: string | null; details: Record<string, unknown> };
 type Task = { id: string; kind: string; due_at: string; status: string; note: string | null; outcome: string | null; assigned_to: string | null };
@@ -58,6 +58,18 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         <section className="space-y-6 lg:col-span-2">
           <div className="card p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2"><LeadBadges lead={l} /></div>
+            {!l.is_spam && l.spam_flags.length > 0 && (
+              <div className="mb-3 rounded-xl bg-rose-soft p-3 text-sm text-rose">
+                <p className="font-medium">Possible spam — please check before calling back</p>
+                <ul className="mt-1 list-disc pl-5 text-xs">{l.spam_flags.map((f) => <li key={f}>{f}</li>)}</ul>
+                <p className="mt-1 text-xs">The app never blocks on its own. If it is a real customer, clear the warning; if not, mark it as spam below.</p>
+                <ActionForm action={notSpamAction} className="mt-2">
+                  <input type="hidden" name="id" value={l.id} />
+                  <SubmitButton className="btn border border-rose/30 bg-white text-rose">Not spam — clear warning</SubmitButton>
+                </ActionForm>
+              </div>
+            )}
+            {l.is_spam && <p className="mb-3 rounded-xl bg-rose-soft p-3 text-sm text-rose">This number is blocked as spam. No callbacks or follow-ups are made. An owner or manager can unblock it on the Missed Calls page.</p>}
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
               <div><dt className="text-xs text-charcoal/50">Mobile · WhatsApp</dt><dd>{l.phone}{l.whatsapp && l.whatsapp !== l.phone ? ` · ${l.whatsapp}` : ""}</dd></div>
               <div><dt className="text-xs text-charcoal/50">Source</dt><dd>{l.lead_sources?.name}{l.campaigns ? ` · ${l.campaigns.name}` : ""}</dd></div>
@@ -176,6 +188,21 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                   {assignable.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
                 </select>
                 <SubmitButton>Assign</SubmitButton>
+              </ActionForm>
+            </div>
+          )}
+          {open && !l.customer_id && (
+            <div className="card p-5">
+              <h3 className="mb-1 font-semibold">Spam or unwanted call?</h3>
+              <p className="mb-2 text-xs text-charcoal/50">Blocks the number, closes this lead and cancels its follow-ups. Future calls from it are logged but get no callback. Separate from opt-out, which is for customers who asked not to be contacted.</p>
+              <ActionForm action={markSpamAction} className="space-y-2">
+                <input type="hidden" name="leadId" value={l.id} />
+                <select name="reason" required className="field" defaultValue="">
+                  <option value="" disabled>Why?</option>
+                  <option>Telemarketing or sales call</option><option>Wrong number</option><option>Robocall or silent call</option>
+                  <option>Abusive or prank caller</option><option>Job seeker or vendor, not a customer</option>
+                </select>
+                <SubmitButton className="btn border border-rose/30 text-rose">Mark as spam</SubmitButton>
               </ActionForm>
             </div>
           )}
