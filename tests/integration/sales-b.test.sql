@@ -89,7 +89,8 @@ begin
     join employees e on e.id = x.employee_id join designations g on g.id = e.designation_id where not 'HAIR' = any (g.service_categories);
   insert into results values ('Only people with the skill are offered', n = 0, n::text);
   select count(*) into n from appointment_availability(b2, cut, d) x
-   where (x.starts_at at time zone 'Asia/Kolkata')::time < time '10:00' or (x.ends_at at time zone 'Asia/Kolkata')::time > time '20:00';
+    join branch_hours h on h.branch_id = b2 and h.dow = extract(dow from d)
+   where (x.starts_at at time zone 'Asia/Kolkata')::time < h.opens or (x.ends_at at time zone 'Asia/Kolkata')::time > h.closes;
   insert into results values ('Slots stay within opening hours', n = 0, n::text);
   select count(*) into n from appointment_availability(b2, cut, (select g::date from generate_series(private.ist_date(now()) + 1, private.ist_date(now()) + 7, interval '1 day') g
                                                                 where extract(dow from g) = (select weekly_off from employees where id = arjun) limit 1), arjun);
@@ -119,7 +120,7 @@ begin
   end;
   perform pg_temp.check('Outside opening hours is refused', M,
     format($q$select book_appointment(jsonb_build_object('branch_id', %L, 'service_id', %L, 'starts_at', %L, 'phone', '9811177004', 'customer_name', 'Late'))$q$,
-           b2, cut, (d + time '19:50') at time zone 'Asia/Kolkata'), 'opening hours');
+           b2, cut, (d + (select closes from branch_hours where branch_id = b2 and dow = extract(dow from d)) - interval '10 minutes') at time zone 'Asia/Kolkata'), 'opening hours');
   perform pg_temp.check('A stylist cannot be booked for a facial', M,
     format($q$select book_appointment(jsonb_build_object('branch_id', %L, 'service_id', %L, 'starts_at', %L, 'employee_id', %L, 'phone', '9811177005', 'customer_name', 'Skin'))$q$,
            b2, facial, v_start + interval '3 hours', arjun), 'does not do this service');

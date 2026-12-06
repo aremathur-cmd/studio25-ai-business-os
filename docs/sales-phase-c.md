@@ -12,3 +12,6 @@
 **Seed** (`supabase/seed_assets.sql`): only details copied from studio25salons.com on 6 Dec 2026 — three branch addresses, phone, email, hours, Instagram, Facebook and 10 website pages. No offers, prices or links invented. Sector 137 (demo) left empty.
 
 Migration `20261211000015_assets_branch_info.sql`; tests `tests/integration/assets.test.sql` (43).
+
+## Google Business Profile sync (6 Dec 2026)
+Pulled via the Windsor.ai connector: addresses, Maps and review links, phone, coordinates and hours for Sector 51, Sector 119 and Ace City (`supabase/maintenance/2026-12-06_google_business_profile.sql`, migration `20261212000016`). Booking hours now match Google (Ace City: Tuesday closed, Sunday until 2:30 PM). Sector 77 (Civitech Sampriti) is permanently closed on Google and is not a branch. Each branch also got shareable "Location on Google Maps" and "Leave a Google review" links.

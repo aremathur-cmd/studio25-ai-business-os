@@ -176,7 +176,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
               </section>
             );
           })}
-          <p className="text-xs text-charcoal/50 lg:col-span-2">Opening hours here are what staff tell customers. Booking slots use the separate branch hours set in Phase B.</p>
+          <p className="text-xs text-charcoal/50 lg:col-span-2">Details and hours come from your Google Business Profile. Booking slots follow the same hours. If you change hours on Google, ask for a re-sync.</p>
         </div>
       )}
     </AppShell>
