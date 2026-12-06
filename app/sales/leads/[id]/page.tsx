@@ -4,10 +4,11 @@ import { AppShell } from "@/components/ui/AppShell";
 import { ActionForm, SubmitButton } from "@/components/forms/ActionForm";
 import { DataTable } from "@/components/inventory/DataTable";
 import { LeadBadges } from "@/components/crm/LeadBadges";
+import { ShareAsset } from "@/components/crm/ShareAsset";
 import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatBusinessDate, formatDate, formatINR, formatTime } from "@/lib/format";
-import { isOpen, STAGE_LABEL } from "@/lib/crm";
+import { ASSET_LABEL, isOpen, STAGE_LABEL } from "@/lib/crm";
 import {
   assignLeadAction, completeFollowupAction, consentAction, followupAction, logActivityAction, markSpamAction, moveLeadAction, notSpamAction,
 } from "@/lib/crm/actions";
@@ -43,6 +44,14 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     sb.from("profiles").select("id, full_name, role"),
     l.branch_id ? sb.from("user_branch_access").select("user_id").eq("branch_id", l.branch_id) : Promise.resolve({ data: [] }),
   ]);
+  const istToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const { data: assetRows } = await sb.from("marketing_assets").select("id, title, kind, branch_id, service_category, valid_from, valid_to")
+    .eq("status", "approved").order("title");
+  // Shareable now: approved, inside its dates, for this lead's branch or every branch; this service first
+  const shareable = ((assetRows ?? []) as { id: string; title: string; kind: string; branch_id: string | null; service_category: string | null;
+      valid_from: string | null; valid_to: string | null }[])
+    .filter((a) => (!a.valid_from || a.valid_from <= istToday) && (!a.valid_to || a.valid_to >= istToday) && (!a.branch_id || !l.branch_id || a.branch_id === l.branch_id))
+    .sort((a, b) => Number(b.service_category === l.service_category) - Number(a.service_category === l.service_category));
   const pname = new Map(((people ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   const assignable = ((people ?? []) as { id: string; full_name: string; role: string }[]).filter((p) =>
     p.role === "owner" || (["manager", "receptionist"].includes(p.role) && ((staff ?? []) as { user_id: string }[]).some((s) => s.user_id === p.id)));
@@ -189,6 +198,13 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 </select>
                 <SubmitButton>Assign</SubmitButton>
               </ActionForm>
+            </div>
+          )}
+          {!l.is_spam && (
+            <div className="card p-5">
+              <h3 className="mb-1 font-semibold">Share info</h3>
+              <p className="mb-2 text-xs text-charcoal/50">Approved portfolios, pages and offers only. You send it from your own WhatsApp.</p>
+              <ShareAsset leadId={l.id} assets={shareable} labels={ASSET_LABEL} />
             </div>
           )}
           {open && !l.customer_id && (

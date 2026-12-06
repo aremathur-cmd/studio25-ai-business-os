@@ -131,3 +131,47 @@ export async function clearSpamFlags(sb: SupabaseClient, raw: unknown) {
   if (!p.success) return invalid("Check the form.");
   return rpc(sb, "clear_spam_flags", { p_lead: p.data.id });
 }
+
+// ---------------------------------------------------------------- Phase C: assets and branch information
+export const ASSET_KINDS = ["portfolio", "reel", "brochure", "price_list", "offer", "social", "review", "website", "other"] as const;
+export const ASSET_LABEL: Record<string, string> = {
+  portfolio: "Portfolio", reel: "Reel / video", brochure: "Brochure", price_list: "Price list", offer: "Offer",
+  social: "Social page", review: "Reviews", website: "Website page", other: "Other",
+};
+const https = z.string().trim().max(500).regex(/^https:\/\/\S+$/, "Links must start with https://");
+
+export async function saveAsset(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid.optional(), branchId: uuid.optional(), kind: z.enum(ASSET_KINDS), title: z.string().trim().min(2, "Give it a title.").max(120),
+    url: https, category: z.string().max(20).optional(), language: z.enum(["en", "hi", "both"]).default("en"), shareText: z.string().trim().max(500).optional(),
+    validFrom: z.string().max(10).optional(), validTo: z.string().max(10).optional(), notes: text.optional(), approve: z.boolean().default(false) }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  if (p.data.kind === "offer" && !p.data.validTo) return invalid("An offer needs an end date.");
+  const d = p.data;
+  return rpc<{ id: string; status: string }>(sb, "save_asset", { p: { id: d.id ?? null, branch_id: d.branchId ?? null, kind: d.kind, title: d.title, url: d.url,
+    service_category: d.category ?? null, language: d.language, share_text: d.shareText ?? null, valid_from: d.validFrom ?? null,
+    valid_to: d.validTo ?? null, notes: d.notes ?? null, approve: d.approve } });
+}
+
+export async function setAssetStatus(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid, status: z.enum(["approved", "retired"]) }).safeParse(raw);
+  if (!p.success) return invalid("Check the form.");
+  return rpc<{ status: string }>(sb, "set_asset_status", { p_id: p.data.id, p_status: p.data.status });
+}
+
+export async function shareAsset(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ leadId: uuid, assetId: uuid }).safeParse(raw);
+  if (!p.success) return invalid("Choose what to share.");
+  return rpc<{ message: string; whatsapp: string; title: string }>(sb, "share_asset", { p_lead: p.data.leadId, p_asset: p.data.assetId });
+}
+
+export async function saveBranchProfile(sb: SupabaseClient, raw: unknown) {
+  const opt = (n: number) => z.string().trim().max(n).optional();
+  const p = z.object({ branchId: uuid, address: opt(300), landmark: opt(200), mapsUrl: https.optional(), reviewUrl: https.optional(),
+    phone: opt(20), whatsapp: opt(20), email: z.string().trim().email("Check the email.").max(120).optional(), hoursNote: opt(200),
+    parking: opt(200), directions: opt(500) }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  const d = p.data;
+  return rpc<{ verified: boolean }>(sb, "save_branch_profile", { p: { branch_id: d.branchId, address: d.address, landmark: d.landmark,
+    maps_url: d.mapsUrl, review_url: d.reviewUrl, phone: d.phone, whatsapp: d.whatsapp, email: d.email, hours_note: d.hoursNote,
+    parking: d.parking, directions: d.directions } });
+}

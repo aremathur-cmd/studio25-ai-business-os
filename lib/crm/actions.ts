@@ -203,3 +203,51 @@ export async function notSpamAction(_p: ActionState, f: FormData): Promise<Actio
   refreshSpam(str(f, "id"));
   return { success: "Warning cleared." };
 }
+
+// ---------------------------------------------------------------- Phase C: assets and branch information
+function refreshAssets() {
+  revalidatePath("/sales/assets");
+}
+
+export async function saveAssetAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const ctx = await requireRole("owner", "manager");
+  const r = await crm.saveAsset(await createClient(), {
+    id: str(f, "id"), branchId: str(f, "branchId"), kind: str(f, "kind"), title: str(f, "title"), url: str(f, "url"),
+    category: str(f, "category"), language: str(f, "language"), shareText: str(f, "shareText"), validFrom: str(f, "validFrom"),
+    validTo: str(f, "validTo"), notes: str(f, "notes"), approve: ctx.role === "owner" && f.get("approve") === "on",
+  });
+  if (!r.ok) return { error: r.error };
+  refreshAssets();
+  return { success: r.data.status === "approved" ? "Saved and approved: staff can share it now." : "Saved as a draft: the owner needs to approve it before anyone can share it." };
+}
+
+export async function assetStatusAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.setAssetStatus(await createClient(), { id: str(f, "id"), status: str(f, "status") });
+  if (!r.ok) return { error: r.error };
+  refreshAssets();
+  return { success: r.data.status === "approved" ? "Approved." : "Retired: it can no longer be shared." };
+}
+
+export async function branchProfileAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.saveBranchProfile(await createClient(), {
+    branchId: str(f, "branchId"), address: str(f, "address"), landmark: str(f, "landmark"), mapsUrl: str(f, "mapsUrl"),
+    reviewUrl: str(f, "reviewUrl"), phone: str(f, "phone"), whatsapp: str(f, "whatsapp"), email: str(f, "email"),
+    hoursNote: str(f, "hoursNote"), parking: str(f, "parking"), directions: str(f, "directions"),
+  });
+  if (!r.ok) return { error: r.error };
+  refreshAssets();
+  return { success: r.data.verified ? "Saved and confirmed." : "Saved. The owner will confirm the changes." };
+}
+
+export type ShareState = { error?: string; message?: string; whatsapp?: string };
+
+export async function shareAssetAction(_p: ShareState, f: FormData): Promise<ShareState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.shareAsset(await createClient(), { leadId: str(f, "leadId"), assetId: str(f, "assetId") });
+  if (!r.ok) return { error: r.error };
+  refresh(str(f, "leadId"));
+  revalidatePath("/sales/assets");
+  return { message: r.data.message, whatsapp: r.data.whatsapp };
+}
