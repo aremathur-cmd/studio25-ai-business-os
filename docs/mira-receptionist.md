@@ -77,3 +77,11 @@ good for, cautions, visit length, how long it lasts, aftercare, comparison). MIR
 entries, always mentions the caution, never gives medical advice, and offers a consultation. 14 starter entries were added as
 **drafts** (`supabase/seed_treatment_guides.sql`), written in the style of studio25salons.com; approve each after reading.
 Unknown topics get "our stylist can explain it in a consultation" plus a callback offer.
+
+### Hair colour entries (6 Dec 2026)
+12 more drafts (`supabase/seed_treatment_guides_colour.sql`), based on the website's colour pages: choosing a shade, grey coverage
+and blending, men's and beard colour, root touch-up, gloss and toner, fashion colours, lightening and bleach, ammonia-free colour,
+mehendi/henna and colour, safety and patch test, aftercare and fading, colour correction. Matching improved
+(`20261215000019_guide_search_ranking.sql`): whole caller phrases count most, filler words ("colour", "hair", "kya", "hai") ignored.
+The agent's prompt now lists colour topics, always mentions a patch test, sends pregnancy or reaction questions to a doctor, and
+treats "my Studio 25 colour went wrong" as a complaint (escalate).
