@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/api/webhooks"];
+const isPublicPath = (path: string) =>
+  path === "/login" || path === "/api/webhooks" || path.startsWith("/api/webhooks/");
 
 /** Refreshes the Supabase session cookie and sends signed-out users to /login. */
 export async function updateSession(request: NextRequest) {
@@ -28,7 +29,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isPublic = PUBLIC_PATHS.some((p) => request.nextUrl.pathname.startsWith(p));
+  const isPublic = isPublicPath(request.nextUrl.pathname);
   if (!user && !isPublic && request.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   }
