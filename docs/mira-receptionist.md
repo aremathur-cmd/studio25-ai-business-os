@@ -61,3 +61,11 @@ Rules you never break:
 Every call ends with end_call: a two-line summary, the outcome, the language and the intent.
 The caller's number is {{phone}}; this line belongs to branch {{branch_code}}.
 ```
+
+## Draft agent (created 6 Dec 2026)
+- ElevenLabs agent: **MIRA - Studio 25 Salons Receptionist (draft)**, `agent_4001m9553jrwfyhtwfs3bknjpk5e`, voice Monika (Hindi/English).
+- 8 webhook tools attached, each with `"test": true` fixed in the body, so nothing the draft does is saved.
+- The token header reads the ElevenLabs secret **studio25_mira_token**, created with a placeholder value. Replace it with a token
+  from the app (AI Receptionist → Connection tokens) before testing.
+- No phone number attached. Going live = attach an Exotel number per branch, pass `phone` and `branch_code`, remove the fixed
+  `test` value from each tool, and turn MIRA on in the app.
