@@ -175,3 +175,43 @@ export async function saveBranchProfile(sb: SupabaseClient, raw: unknown) {
     maps_url: d.mapsUrl, review_url: d.reviewUrl, phone: d.phone, whatsapp: d.whatsapp, email: d.email, hours_note: d.hoursNote,
     parking: d.parking, directions: d.directions } });
 }
+
+// ---------------------------------------------------------------- Phase D: MIRA and the call log
+export const MIRA_TOOLS = ["branches", "services", "offers", "availability", "book", "callback", "escalate", "end_call"] as const;
+export const CALL_OUTCOMES = ["booked", "info_given", "callback", "transferred", "escalated", "no_answer", "spam", "other"] as const;
+export const OUTCOME_LABEL: Record<string, string> = {
+  booked: "Booked", info_given: "Information given", callback: "Callback arranged", transferred: "Transferred to staff",
+  escalated: "Escalated", no_answer: "No answer", spam: "Spam", other: "Other",
+};
+
+export const createAgentToken = (sb: SupabaseClient, label: string) =>
+  label.trim().length < 2 ? Promise.resolve(invalid("Name the connection, e.g. ElevenLabs.")) : rpc<{ id: string; token: string }>(sb, "create_agent_token", { p_label: label.trim() });
+
+export async function revokeAgentToken(sb: SupabaseClient, raw: unknown) {
+  const p = uuid.safeParse(raw);
+  if (!p.success) return invalid("Choose a token.");
+  return rpc(sb, "revoke_agent_token", { p_id: p.data });
+}
+
+export const setMira = (sb: SupabaseClient, enabled: boolean, quotePrices: boolean) =>
+  rpc<{ enabled: boolean; quote_prices: boolean }>(sb, "set_mira", { p_enabled: enabled, p_quote_prices: quotePrices });
+
+export async function miraTest(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ tool: z.enum(MIRA_TOOLS), args: z.string().max(4000) }).safeParse(raw);
+  if (!p.success) return invalid("Choose a tool.");
+  let args: unknown;
+  try { args = p.data.args.trim() ? JSON.parse(p.data.args) : {}; } catch { return invalid("Arguments must be valid JSON."); }
+  if (typeof args !== "object" || args === null || Array.isArray(args)) return invalid("Arguments must be a JSON object.");
+  return rpc<Record<string, unknown>>(sb, "mira_test", { p_tool: p.data.tool, p_args: args });
+}
+
+export async function logCall(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ direction: z.enum(["inbound", "outbound"]), leadId: uuid.optional(), phone: z.string().max(20).optional(),
+    branchId: uuid.optional(), outcome: z.enum(CALL_OUTCOMES), durationMin: z.coerce.number().int().min(0).max(240).optional(),
+    summary: z.string().trim().min(2, "Write a short summary.").max(2000) }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  if (!p.data.leadId && !p.data.phone) return invalid("Enter the number or open the call from a lead.");
+  const d = p.data;
+  return rpc<{ id: string }>(sb, "log_call", { p: { direction: d.direction, lead_id: d.leadId ?? null, phone: d.phone ?? null,
+    branch_id: d.branchId ?? null, outcome: d.outcome, duration_min: d.durationMin ?? null, summary: d.summary } });
+}

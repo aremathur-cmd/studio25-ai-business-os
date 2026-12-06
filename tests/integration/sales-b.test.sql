@@ -161,6 +161,11 @@ begin
     'no_show/no_show_recovery');
 
   -- Check-in opens the salon visit
+  -- clear that person's and chair's other bookings in the next hour (rolled back at the end) so the move fits
+  update appointments x set status = 'cancelled' from appointments me
+   where me.id = v_apt and x.id <> v_apt and x.status in ('booked', 'confirmed', 'checked_in')
+     and (x.employee_id = me.employee_id or x.resource_id = me.resource_id)
+     and tstzrange(x.starts_at, x.ends_at) && tstzrange(now() - interval '1 minute', now() + interval '59 minutes');
   update appointments set status = 'booked', starts_at = now() - interval '1 minute', ends_at = now() + interval '59 minutes' where id = v_apt;
   perform pg_temp.check('Checking the customer in', M, format($q$select update_appointment(%L, 'check_in')$q$, v_apt));
   perform pg_temp.check_value('Check-in opens a visit for the customer', null,

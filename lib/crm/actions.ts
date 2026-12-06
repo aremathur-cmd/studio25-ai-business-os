@@ -251,3 +251,50 @@ export async function shareAssetAction(_p: ShareState, f: FormData): Promise<Sha
   revalidatePath("/sales/assets");
   return { message: r.data.message, whatsapp: r.data.whatsapp };
 }
+
+// ---------------------------------------------------------------- Phase D: MIRA and the call log
+export async function createTokenAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.createAgentToken(await createClient(), str(f, "label") ?? "");
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/receptionist");
+  return { success: `Copy this token now; it will not be shown again: ${r.data.token}` };
+}
+
+export async function revokeTokenAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.revokeAgentToken(await createClient(), str(f, "id"));
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/receptionist");
+  return { success: "Revoked. Calls using it are refused from now on." };
+}
+
+export async function setMiraAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.setMira(await createClient(), f.get("enabled") === "on", f.get("quotePrices") === "on");
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/receptionist");
+  return { success: r.data.enabled ? "MIRA is on: it answers real calls through the connected voice platform." : "MIRA is off: only test calls work." };
+}
+
+export type TestState = { error?: string; result?: string };
+
+export async function miraTestAction(_p: TestState, f: FormData): Promise<TestState> {
+  await requireRole("owner", "manager");
+  const r = await crm.miraTest(await createClient(), { tool: str(f, "tool"), args: String(f.get("args") ?? "") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/receptionist");
+  return { result: JSON.stringify(r.data, null, 2) };
+}
+
+export async function logCallAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.logCall(await createClient(), {
+    direction: str(f, "direction") ?? "inbound", leadId: str(f, "leadId"), phone: str(f, "phone"), branchId: str(f, "branchId"),
+    outcome: str(f, "outcome") ?? "other", durationMin: str(f, "durationMin"), summary: str(f, "summary") ?? "",
+  });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/calls");
+  refresh(str(f, "leadId"));
+  return { success: "Call recorded." };
+}
