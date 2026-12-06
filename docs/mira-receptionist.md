@@ -64,7 +64,7 @@ The caller's number is {{phone}}; this line belongs to branch {{branch_code}}.
 ```
 
 ## Draft agent (created 6 Dec 2026)
-- ElevenLabs agent: **MIRA - Studio 25 Salons Receptionist (draft)**, `agent_4001m9553jrwfyhtwfs3bknjpk5e`, voice Monika (Hindi/English).
+- ElevenLabs agent: **MIRA - Studio 25 Salons Receptionist (draft)**, `agent_4001m9553jrwfyhtwfs3bknjpk5e`, voice Monika (Hindi/English), model Claude Sonnet 5.5 (reasoning off for fast replies), India time.
 - 8 webhook tools attached, each with `"test": true` fixed in the body, so nothing the draft does is saved.
 - The token header reads the ElevenLabs secret **studio25_mira_token**, created with a placeholder value. Replace it with a token
   from the app (AI Receptionist → Connection tokens) before testing.
