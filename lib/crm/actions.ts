@@ -253,12 +253,14 @@ export async function shareAssetAction(_p: ShareState, f: FormData): Promise<Sha
 }
 
 // ---------------------------------------------------------------- Phase D: MIRA and the call log
-export async function createTokenAction(_p: ActionState, f: FormData): Promise<ActionState> {
+export type TokenState = { error?: string; token?: string };
+
+export async function createTokenAction(_p: TokenState, f: FormData): Promise<TokenState> {
   await requireRole("owner");
   const r = await crm.createAgentToken(await createClient(), str(f, "label") ?? "");
   if (!r.ok) return { error: r.error };
   revalidatePath("/sales/receptionist");
-  return { success: `Copy this token now; it will not be shown again: ${r.data.token}` };
+  return { token: r.data.token };
 }
 
 export async function revokeTokenAction(_p: ActionState, f: FormData): Promise<ActionState> {

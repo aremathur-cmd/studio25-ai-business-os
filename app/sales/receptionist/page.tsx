@@ -7,7 +7,8 @@ import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime } from "@/lib/format";
 import { MIRA_TOOLS } from "@/lib/crm";
-import { createTokenAction, revokeTokenAction, setMiraAction } from "@/lib/crm/actions";
+import { revokeTokenAction, setMiraAction } from "@/lib/crm/actions";
+import { TokenCreate } from "@/components/crm/TokenCreate";
 
 export const dynamic = "force-dynamic";
 
@@ -115,10 +116,7 @@ export default async function ReceptionistPage() {
             <div className="card p-5">
               <h2 className="mb-1 font-semibold">Connection tokens</h2>
               <p className="mb-3 text-xs text-charcoal/50">The voice platform sends this secret with every tool call. It is shown once; only a fingerprint is stored. Revoke it if it leaks.</p>
-              <ActionForm action={createTokenAction} className="mb-3 flex gap-2">
-                <input name="label" required placeholder="e.g. ElevenLabs" className="field" />
-                <SubmitButton className="btn border border-black/10">Create</SubmitButton>
-              </ActionForm>
+              <TokenCreate />
               <ul className="divide-y divide-black/5 text-sm">
                 {tokens.length === 0 && <li className="py-2 text-xs text-charcoal/50">No tokens yet.</li>}
                 {tokens.map((t) => (

@@ -12,7 +12,9 @@ const TOOLS = new Set(["branches", "services", "offers", "treatment_info", "avai
 export async function POST(req: NextRequest, { params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
   if (!TOOLS.has(tool)) return NextResponse.json({ ok: false, error: "Unknown tool" }, { status: 404 });
-  const token = req.headers.get("x-mira-token") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const raw = req.headers.get("x-mira-token") ?? req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  // Tolerate copy-paste mistakes: spaces, line breaks, or the whole sentence the app showed around the token
+  const token = raw.match(/mira_[a-f0-9]{32,}/i)?.[0] ?? raw.trim();
   if (!token) return NextResponse.json({ ok: false, error: "Not authorised" }, { status: 401 });
 
   let args: unknown = {};
