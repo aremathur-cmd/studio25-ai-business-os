@@ -33,7 +33,7 @@ export default async function ReceptionistPage() {
   const sb = await createClient();
   const [{ data: s }, { data: toks }, { data: calls }, { data: svc }] = await Promise.all([
     sb.from("comm_settings").select("live_communications_enabled, ai_receptionist_enabled, ai_quote_prices").maybeSingle(),
-    sb.from("agent_tokens").select("id, label, token_hint, active, created_at, last_used_at").order("created_at", { ascending: false }),
+    sb.from("agent_tokens").select("id, label, token_hint, active, created_at, last_used_at").eq("scope", "mira").order("created_at", { ascending: false }),
     sb.from("mira_tool_calls").select("id, tool, test, ok, error, at").order("at", { ascending: false }).limit(15),
     sb.from("services").select("id, name").eq("active", true).ilike("name", "%cut%").order("base_price").limit(1),
   ]);

@@ -5,13 +5,14 @@ import { createTokenAction, type TokenState } from "@/lib/crm/actions";
 import { SubmitButton } from "@/components/forms/ActionForm";
 
 /** Creates a connection token and shows it once, on its own, with a Copy button. */
-export function TokenCreate() {
+export function TokenCreate({ scope = "mira" }: { scope?: "mira" | "whatsapp" }) {
   const [state, action] = useActionState<TokenState, FormData>(createTokenAction, {});
   const [copied, setCopied] = useState(false);
   return (
     <div className="mb-3">
       <form action={action} className="flex gap-2">
-        <input name="label" required placeholder="e.g. ElevenLabs" className="field" />
+        <input type="hidden" name="scope" value={scope} />
+        <input name="label" required placeholder={scope === "whatsapp" ? "e.g. n8n WhatsApp" : "e.g. ElevenLabs"} className="field" />
         <SubmitButton className="btn border border-black/10">Create</SubmitButton>
       </form>
       {state.error && <p role="alert" className="mt-2 text-xs text-rose">{state.error}</p>}
@@ -25,7 +26,9 @@ export function TokenCreate() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-charcoal/60">In ElevenLabs → Agents → Secrets → <b>studio25_mira_token</b>, replace the value with exactly this text and save. Then revoke any older token below.</p>
+          <p className="mt-2 text-[11px] text-charcoal/60">{scope === "whatsapp"
+            ? <>In n8n, save it as a credential (Header Auth, name <b>x-wa-token</b>) used by the WhatsApp workflow. Then revoke any older WhatsApp token below.</>
+            : <>In ElevenLabs → Agents → Secrets, create a new secret with exactly this text, point MIRA&apos;s tools at it, then revoke any older token below.</>}</p>
         </div>
       )}
     </div>

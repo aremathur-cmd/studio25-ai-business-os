@@ -184,8 +184,9 @@ export const OUTCOME_LABEL: Record<string, string> = {
   escalated: "Escalated", no_answer: "No answer", spam: "Spam", other: "Other",
 };
 
-export const createAgentToken = (sb: SupabaseClient, label: string) =>
-  label.trim().length < 2 ? Promise.resolve(invalid("Name the connection, e.g. ElevenLabs.")) : rpc<{ id: string; token: string }>(sb, "create_agent_token", { p_label: label.trim() });
+export const createAgentToken = (sb: SupabaseClient, label: string, scope: "mira" | "whatsapp" = "mira") =>
+  label.trim().length < 2 ? Promise.resolve(invalid("Name the connection, e.g. ElevenLabs.")) :
+    rpc<{ id: string; token: string }>(sb, "create_agent_token", { p_label: label.trim(), p_scope: scope });
 
 export async function revokeAgentToken(sb: SupabaseClient, raw: unknown) {
   const p = uuid.safeParse(raw);
@@ -235,4 +236,71 @@ export async function setGuideStatus(sb: SupabaseClient, raw: unknown) {
   const p = z.object({ id: uuid, status: z.enum(["approved", "retired"]) }).safeParse(raw);
   if (!p.success) return invalid("Check the form.");
   return rpc(sb, "set_guide_status", { p_id: p.data.id, p_status: p.data.status });
+}
+
+// ---------------------------------------------------------------- WhatsApp inbox (Phase E)
+// Nothing here sends a message: the database keeps it as "simulated" in demo mode, or queues it for n8n when live.
+export const WA_PURPOSES = ["general", "confirmation", "reminder", "no_show", "review", "info", "campaign"] as const;
+export const WA_PURPOSE_LABEL: Record<string, string> = {
+  general: "General", confirmation: "Booking confirmation", reminder: "Reminder (day before)", no_show: "Missed appointment",
+  review: "Review request", info: "Information", campaign: "Campaign (marketing)",
+};
+export const WA_STATUS_LABEL: Record<string, string> = {
+  received: "Received", simulated: "Demo — not sent", queued: "Queued", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Failed",
+};
+
+export async function waReply(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ thread: uuid, body: z.string().trim().min(1, "Type a message.").max(4000) }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the message.");
+  return rpc<{ id: string; status: string; note: string | null }>(sb, "wa_reply", { p_thread: p.data.thread, p_body: p.data.body });
+}
+
+export async function waSendTemplate(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ thread: uuid, template: z.string().min(3, "Choose a template.").max(41), appointment: uuid.optional() }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Choose a template.");
+  return rpc<{ id: string; status: string; note: string | null }>(sb, "wa_send_template",
+    { p_thread: p.data.thread, p_template: p.data.template, p_appointment: p.data.appointment ?? null });
+}
+
+export async function waUpdateThread(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ thread: uuid, action: z.enum(["read", "close", "reopen", "assign", "branch"]), value: uuid.optional() }).safeParse(raw);
+  if (!p.success) return invalid("Check the form.");
+  return rpc(sb, "wa_update_thread", { p_thread: p.data.thread, p_action: p.data.action, p_value: p.data.value ?? null });
+}
+
+export async function waMakeLead(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ thread: uuid, branch: uuid, name: z.string().trim().max(120).optional(), interest: z.string().trim().max(200).optional() })
+    .safeParse(raw);
+  if (!p.success) return invalid("Choose the branch.");
+  return rpc<{ lead_id: string }>(sb, "wa_make_lead",
+    { p_thread: p.data.thread, p_branch: p.data.branch, p_name: p.data.name ?? null, p_interest: p.data.interest ?? null });
+}
+
+export async function waSimulate(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ phone: z.string().trim().max(20), name: z.string().trim().max(120).optional(), text: z.string().trim().min(1, "Type the customer's message.").max(1000),
+    branch: uuid.optional() }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  return rpc<{ thread_id: string; opted_out: boolean }>(sb, "wa_simulate_inbound",
+    { p_phone: p.data.phone, p_name: p.data.name ?? null, p_text: p.data.text, p_branch: p.data.branch ?? null });
+}
+
+export const waQueueAppointments = (sb: SupabaseClient) =>
+  rpc<{ queued: number; skipped: { ref: string; reason: string }[] }>(sb, "wa_queue_appointment_messages", {});
+
+export async function saveWaTemplate(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid.optional(), key: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_]{2,40}$/, "Key: lower-case letters, numbers and _ (e.g. spa_followup).").optional(),
+    name: z.string().trim().min(3, "Name the template.").max(80), category: z.enum(["utility", "marketing"]),
+    purpose: z.enum(WA_PURPOSES), body: z.string().trim().min(10, "Write the message.").max(1000), providerName: z.string().trim().max(80).optional() })
+    .safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  if (!p.data.id && !p.data.key) return invalid("Give the template a key, e.g. spa_followup.");
+  const d = p.data;
+  return rpc<{ id: string; status: string }>(sb, "save_wa_template", { p: { id: d.id ?? null, key: d.key ?? null, name: d.name,
+    category: d.category, purpose: d.purpose, body: d.body, provider_name: d.providerName ?? null } });
+}
+
+export async function setWaTemplateStatus(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ id: uuid, status: z.enum(["draft", "approved", "retired"]) }).safeParse(raw);
+  if (!p.success) return invalid("Check the form.");
+  return rpc(sb, "set_wa_template_status", { p_id: p.data.id, p_status: p.data.status });
 }

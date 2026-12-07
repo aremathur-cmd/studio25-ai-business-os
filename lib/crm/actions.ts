@@ -257,9 +257,10 @@ export type TokenState = { error?: string; token?: string };
 
 export async function createTokenAction(_p: TokenState, f: FormData): Promise<TokenState> {
   await requireRole("owner");
-  const r = await crm.createAgentToken(await createClient(), str(f, "label") ?? "");
+  const scope = str(f, "scope") === "whatsapp" ? "whatsapp" : "mira";
+  const r = await crm.createAgentToken(await createClient(), str(f, "label") ?? "", scope);
   if (!r.ok) return { error: r.error };
-  revalidatePath("/sales/receptionist");
+  revalidatePath(scope === "whatsapp" ? "/sales/whatsapp" : "/sales/receptionist");
   return { token: r.data.token };
 }
 
@@ -268,7 +269,8 @@ export async function revokeTokenAction(_p: ActionState, f: FormData): Promise<A
   const r = await crm.revokeAgentToken(await createClient(), str(f, "id"));
   if (!r.ok) return { error: r.error };
   revalidatePath("/sales/receptionist");
-  return { success: "Revoked. Calls using it are refused from now on." };
+  revalidatePath("/sales/whatsapp");
+  return { success: "Revoked. Requests using it are refused from now on." };
 }
 
 export async function setMiraAction(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -320,4 +322,82 @@ export async function guideStatusAction(_p: ActionState, f: FormData): Promise<A
   if (!r.ok) return { error: r.error };
   revalidatePath("/sales/assets");
   return { success: str(f, "status") === "approved" ? "Approved: MIRA can use it." : "Retired." };
+}
+
+// ---------------------------------------------------------------- WhatsApp inbox (Phase E)
+function waRefresh(leadId?: string) {
+  revalidatePath("/sales/whatsapp");
+  refresh(leadId);
+}
+const sentNote = (status: string, note: string | null) =>
+  status === "simulated" ? `Saved in the conversation. Not sent: ${note?.replace(/^Not sent — /, "") ?? "demo mode"}.` :
+  status === "queued" ? "Queued: n8n sends it within a minute." : "Done.";
+
+export async function waReplyAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.waReply(await createClient(), { thread: str(f, "thread"), body: str(f, "body") ?? "" });
+  if (!r.ok) return { error: r.error };
+  waRefresh(str(f, "leadId"));
+  return { success: sentNote(r.data.status, r.data.note) };
+}
+
+export async function waTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.waSendTemplate(await createClient(), { thread: str(f, "thread"), template: str(f, "template") ?? "", appointment: str(f, "appointment") });
+  if (!r.ok) return { error: r.error };
+  waRefresh(str(f, "leadId"));
+  return { success: sentNote(r.data.status, r.data.note) };
+}
+
+export async function waThreadAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.waUpdateThread(await createClient(), { thread: str(f, "thread"), action: str(f, "action"), value: str(f, "value") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/whatsapp");
+  return { success: "Updated." };
+}
+
+export async function waMakeLeadAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole(...CRM_ROLES);
+  const r = await crm.waMakeLead(await createClient(), { thread: str(f, "thread"), branch: str(f, "branch"), name: str(f, "name"), interest: str(f, "interest") });
+  if (!r.ok) return { error: r.error };
+  waRefresh(r.data.lead_id);
+  return { success: "Lead created and linked. Its timeline now shows this conversation." };
+}
+
+export async function waSimulateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.waSimulate(await createClient(), { phone: str(f, "phone") ?? "", name: str(f, "name"), text: str(f, "text") ?? "", branch: str(f, "branch") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/whatsapp");
+  redirect(`/sales/whatsapp?t=${r.data.thread_id}`);
+}
+
+export async function waQueueAction(): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.waQueueAppointments(await createClient());
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/whatsapp");
+  const skipped = r.data.skipped ?? [];
+  return { success: `${r.data.queued} confirmation/reminder message${r.data.queued === 1 ? "" : "s"} prepared.` +
+    (skipped.length ? ` Skipped ${skipped.length}: ${[...new Set(skipped.map((x) => x.reason))].slice(0, 3).join("; ")}.` : "") };
+}
+
+export async function saveWaTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.saveWaTemplate(await createClient(), {
+    id: str(f, "id"), key: str(f, "key"), name: str(f, "name"), category: str(f, "category"), purpose: str(f, "purpose") ?? "general",
+    body: str(f, "body") ?? "", providerName: str(f, "providerName"),
+  });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/whatsapp");
+  return { success: "Saved as a draft. The owner approves it before it can be sent." };
+}
+
+export async function waTemplateStatusAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.setWaTemplateStatus(await createClient(), { id: str(f, "id"), status: str(f, "status") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/whatsapp");
+  return { success: str(f, "status") === "approved" ? "Approved: staff can send it." : "Updated." };
 }

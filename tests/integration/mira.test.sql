@@ -80,8 +80,10 @@ declare
   v jsonb; v_tok text; v_slot text; v_day date; n int; v_leads int;
 begin
   -- next day the branch is open
+  -- next day that has free slots for the service (open, and the right staff are not on their weekly off)
+  perform set_config('request.jwt.claim.sub', O::text, true);
   v_day := (select g::date from generate_series(private.ist_date(now()) + 1, private.ist_date(now()) + 7, interval '1 day') g
-         join branch_hours h on h.branch_id = b2 and h.dow = extract(dow from g) and h.opens is not null order by g limit 1);
+             where exists (select 1 from public.appointment_availability(b2, cut, g::date)) order by g limit 1);
 
   -- ---------- Tokens and switches ----------
   perform pg_temp.check('Manager cannot create a token', M, $q$select create_agent_token('x')$q$, 'permission');
