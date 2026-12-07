@@ -108,7 +108,7 @@ begin
   perform pg_temp.check('Link must be https', O, $q$select save_asset('{"kind":"reel","title":"T reel","url":"http://x.org/r"}')$q$, 'https://');
   perform pg_temp.check('Offer needs an end date', O, $q$select save_asset('{"kind":"offer","title":"T offer","url":"https://x.org/o"}')$q$, 'check');
   perform pg_temp.check('Unknown service category refused', O, $q$select save_asset('{"kind":"reel","title":"T reel","url":"https://x.org/r","service_category":"NOPE"}')$q$, 'Unknown service category');
-  perform pg_temp.check('Same link twice refused', O, $q$select save_asset('{"kind":"portfolio","title":"T again","url":"https://example.org/t-bridal"}')$q$, 'duplicate');
+  perform pg_temp.check('Same link twice refused, naming the existing entry', O, $q$select save_asset('{"kind":"portfolio","title":"T again","url":"https://example.org/t-bridal"}')$q$, 'already in the library as "T Bridal looks"');
   perform pg_temp.check('End date in the past refused', O,
     format($q$select save_asset(%L)$q$, jsonb_build_object('kind', 'offer', 'title', 'T old', 'url', 'https://x.org/old', 'valid_to', current_date - 3)), 'already past');
 
