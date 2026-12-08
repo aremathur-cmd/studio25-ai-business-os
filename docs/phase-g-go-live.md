@@ -25,7 +25,17 @@ Progress is tracked in the app: **Sales → Communication Settings → Going liv
 5. Fill in a **hand-over mobile** for each branch, and create the **WhatsApp** and **automation** tokens (shown once — paste
    them straight into n8n credentials).
 
-## n8n workflows (built once the provider is chosen)
+## n8n workflows (built 8 Dec 2026, saved switched off, in Rohit's personal n8n project)
+- C. Hourly booking messages — https://studio25.app.n8n.cloud/workflow/Z3Azh9APRRwUgkgA
+- D. Daily ad spend import — https://studio25.app.n8n.cloud/workflow/uFJayguo7jDHboUJ
+- A. WhatsApp in — https://studio25.app.n8n.cloud/workflow/ESZPLBe2FicZYsaY
+- B. WhatsApp out — https://studio25.app.n8n.cloud/workflow/KgBsEPr2esGHRcj6 (provider send step still to fill)
+
+Credentials to create in n8n (type "Custom Auth (templated)"):
+`Studio 25 OS automation token` → header `x-automation-token`; `Studio 25 OS WhatsApp token` → header `x-wa-token`;
+`Windsor.ai API key` → query `api_key`; `WhatsApp provider API key` → as the provider documents. Set each workflow's time zone to Asia/Kolkata.
+
+### Overview
 | Workflow | Trigger | Does |
 |---|---|---|
 | A. WhatsApp in | Provider webhook | Translate → `POST /api/webhooks/whatsapp` (header `x-wa-token`) |
