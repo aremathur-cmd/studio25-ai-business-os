@@ -184,7 +184,7 @@ export const OUTCOME_LABEL: Record<string, string> = {
   escalated: "Escalated", no_answer: "No answer", spam: "Spam", other: "Other",
 };
 
-export const createAgentToken = (sb: SupabaseClient, label: string, scope: "mira" | "whatsapp" = "mira") =>
+export const createAgentToken = (sb: SupabaseClient, label: string, scope: "mira" | "whatsapp" | "automation" = "mira") =>
   label.trim().length < 2 ? Promise.resolve(invalid("Name the connection, e.g. ElevenLabs.")) :
     rpc<{ id: string; token: string }>(sb, "create_agent_token", { p_label: label.trim(), p_scope: scope });
 
@@ -335,3 +335,20 @@ export async function recordSpend(sb: SupabaseClient, raw: unknown) {
 
 export const importSpend = (sb: SupabaseClient, rows: Record<string, string>[]) =>
   rpc<{ imported: number; errors: { line: number; error: string }[] }>(sb, "import_campaign_spend", { p_rows: rows });
+
+// ---------------------------------------------------------------- Going live (Phase G groundwork)
+export type GoLiveItem = { key: string; label: string; done: boolean; detail: string };
+export type GoLive = { items: GoLiveItem[]; ready: boolean; central_number: string | null; ai_answer_mode: "fallback" | "first"; ring_seconds: number };
+
+export async function setCentralLine(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ number: z.string().trim().max(20).optional(), mode: z.enum(["fallback", "first"]),
+    ring: z.coerce.number().int().min(10, "Ring time must be 10 to 60 seconds.").max(60, "Ring time must be 10 to 60 seconds.") }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the form.");
+  return rpc<{ number: string | null }>(sb, "set_central_line", { p_number: p.data.number ?? null, p_mode: p.data.mode, p_ring: p.data.ring });
+}
+
+export async function setTransferPhone(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ branch: uuid, phone: z.string().trim().max(20).optional() }).safeParse(raw);
+  if (!p.success) return invalid("Choose the branch.");
+  return rpc(sb, "set_transfer_phone", { p_branch: p.data.branch, p_phone: p.data.phone ?? null });
+}

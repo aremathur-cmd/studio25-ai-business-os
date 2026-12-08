@@ -257,10 +257,10 @@ export type TokenState = { error?: string; token?: string };
 
 export async function createTokenAction(_p: TokenState, f: FormData): Promise<TokenState> {
   await requireRole("owner");
-  const scope = str(f, "scope") === "whatsapp" ? "whatsapp" : "mira";
+  const scope = str(f, "scope") === "whatsapp" ? "whatsapp" : str(f, "scope") === "automation" ? "automation" : "mira";
   const r = await crm.createAgentToken(await createClient(), str(f, "label") ?? "", scope);
   if (!r.ok) return { error: r.error };
-  revalidatePath(scope === "whatsapp" ? "/sales/whatsapp" : "/sales/receptionist");
+  revalidatePath(scope === "whatsapp" ? "/sales/whatsapp" : scope === "automation" ? "/sales/settings" : "/sales/receptionist");
   return { token: r.data.token };
 }
 
@@ -270,6 +270,7 @@ export async function revokeTokenAction(_p: ActionState, f: FormData): Promise<A
   if (!r.ok) return { error: r.error };
   revalidatePath("/sales/receptionist");
   revalidatePath("/sales/whatsapp");
+  revalidatePath("/sales/settings");
   return { success: "Revoked. Requests using it are refused from now on." };
 }
 
@@ -423,4 +424,21 @@ export async function importSpendAction(_p: ActionState, f: FormData): Promise<A
   const msg = `${r.data.imported} line${r.data.imported === 1 ? "" : "s"} saved.`;
   return errs.length ? { error: `${msg} ${errs.length} not saved: ${errs.slice(0, 5).map((e) => `line ${e.line + parsed.offset}: ${e.error}`).join("; ")}${errs.length > 5 ? "…" : ""}` }
     : { success: msg };
+}
+
+// ---------------------------------------------------------------- Going live (Phase G groundwork)
+export async function centralLineAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.setCentralLine(await createClient(), { number: str(f, "number"), mode: str(f, "mode"), ring: str(f, "ring") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/settings");
+  return { success: "Saved. Nothing is switched on: this only records how the line will work." };
+}
+
+export async function transferPhoneAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.setTransferPhone(await createClient(), { branch: str(f, "branch"), phone: str(f, "phone") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/settings");
+  return { success: "Saved. MIRA hands this branch's calls to that number." };
 }
