@@ -152,6 +152,19 @@ begin
   perform pg_temp.check('manager still cannot record spend', M,
     format($q$select public.record_campaign_spend((select id from campaigns where code = %L), %L, 900)$q$, cmp, private.ist_date(now()) - 2), 'permission');
 
+  -- Match by the exact ad-platform name instead of the code
+  perform pg_temp.check('manager cannot link ad names', M, format($q$select public.set_campaign_ad_name((select id from campaigns where code = %L), 'Studio 25 Bridal Makeup')$q$, cmp), 'permission');
+  perform pg_temp.check('owner links the Google Ads name', O, format($q$select public.set_campaign_ad_name((select id from campaigns where code = %L), 'Studio 25 Bridal Makeup')$q$, cmp));
+  execute 'set local role anon';
+  v := public.automation_run(v_auto, 'import_spend', jsonb_build_object('rows', jsonb_build_array(
+         jsonb_build_object('campaign', 'studio 25 bridal makeup', 'date', yday, 'amount', 640, 'clicks', 22))));
+  execute 'reset role';
+  insert into results values ('spend matched by ad-platform name', (v->>'imported')::int = 1, v::text);
+  insert into results values ('name-matched spend lands on the right campaign',
+    exists (select 1 from campaign_spend s join campaigns c on c.id = s.campaign_id where c.code = cmp and s.amount = 640), null);
+  perform pg_temp.check('same ad name on two campaigns refused', O,
+    format($q$select public.set_campaign_ad_name((select id from campaigns where code <> %L and status = 'live' limit 1), 'STUDIO 25 BRIDAL MAKEUP')$q$, cmp), 'already uses');
+
   -- ---------- Checklist ----------
   perform pg_temp.check('manager cannot see the go-live checklist', M, $q$select public.go_live_checklist()$q$, 'permission');
   perform set_config('request.jwt.claim.sub', O::text, true);
