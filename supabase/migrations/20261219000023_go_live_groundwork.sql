@@ -259,18 +259,18 @@ begin
       'detail', coalesce('Number ' || s.central_number, 'Enter it once Exotel gives you the number')),
     jsonb_build_object('key', 'transfer', 'label', 'Hand-over mobile for every branch', 'done', n_transfer >= n_branches,
       'detail', n_transfer || ' of ' || n_branches || ' branches'),
-    jsonb_build_object('key', 'mira', 'label', 'MIRA connected and tested', 'done', t_mira is not null,
+    jsonb_build_object('key', 'mira', 'label', 'MIRA connected and tested', 'done', coalesce(t_mira is not null, false),
       'detail', coalesce('Last used ' || to_char(t_mira at time zone 'Asia/Kolkata', 'DD Mon HH24:MI'), 'No calls yet')),
     jsonb_build_object('key', 'templates', 'label', 'Templates approved by Meta (provider name entered)', 'done', n_tpl > 0 and n_tpl_provider = n_tpl,
       'detail', n_tpl_provider || ' of ' || n_tpl || ' approved templates'),
-    jsonb_build_object('key', 'whatsapp', 'label', 'WhatsApp provider connected (n8n)', 'done', t_wa > now() - interval '7 days',
+    jsonb_build_object('key', 'whatsapp', 'label', 'WhatsApp provider connected (n8n)', 'done', coalesce(t_wa > now() - interval '7 days', false),
       'detail', coalesce('Last message ' || to_char(t_wa at time zone 'Asia/Kolkata', 'DD Mon HH24:MI'), 'Nothing received yet')),
-    jsonb_build_object('key', 'automation', 'label', 'n8n automations running', 'done', t_auto > now() - interval '2 days',
+    jsonb_build_object('key', 'automation', 'label', 'n8n automations running', 'done', coalesce(t_auto > now() - interval '2 days', false),
       'detail', coalesce('Last run ' || to_char(t_auto at time zone 'Asia/Kolkata', 'DD Mon HH24:MI'), 'Not yet')),
-    jsonb_build_object('key', 'approval', 'label', 'Owner''s written approval and compliance review', 'done', s.live_communications_enabled,
+    jsonb_build_object('key', 'approval', 'label', 'Owner''s written approval and compliance review', 'done', coalesce(s.live_communications_enabled, false),
       'detail', case when s.live_communications_enabled then 'Live' else 'Switches stay off until then' end));
   return jsonb_build_object('items', v, 'ready', not exists (
-    select 1 from jsonb_array_elements(v) x where x->>'key' <> 'approval' and not (x->>'done')::boolean),
+    select 1 from jsonb_array_elements(v) x where x->>'key' <> 'approval' and not coalesce((x->>'done')::boolean, false)),
     'central_number', s.central_number, 'ai_answer_mode', s.ai_answer_mode, 'ring_seconds', s.ring_seconds);
 end $$;
 

@@ -161,6 +161,7 @@ begin
   insert into results values ('checklist has 7 items', jsonb_array_length(v->'items') = 7, v::text);
   insert into results values ('checklist knows the central number', (select (x->>'done')::boolean from jsonb_array_elements(v->'items') x where x->>'key' = 'central_number'), null);
   insert into results values ('not ready: hand-overs and templates missing', not (v->>'ready')::boolean, null);
+  insert into results values ('no item is left blank', not exists (select 1 from jsonb_array_elements(v->'items') x where x->'done' = 'null'::jsonb), v::text);
   insert into results values ('approval item never ticks itself', not (select (x->>'done')::boolean from jsonb_array_elements(v->'items') x where x->>'key' = 'approval'), null);
 end $$;
 
