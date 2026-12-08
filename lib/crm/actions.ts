@@ -401,3 +401,26 @@ export async function waTemplateStatusAction(_p: ActionState, f: FormData): Prom
   revalidatePath("/sales/whatsapp");
   return { success: str(f, "status") === "approved" ? "Approved: staff can send it." : "Updated." };
 }
+
+// ---------------------------------------------------------------- Conversion analytics (Phase F)
+export async function recordSpendAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "accountant");
+  const r = await crm.recordSpend(await createClient(), { campaign: str(f, "campaign"), date: str(f, "date"), amount: str(f, "amount"),
+    clicks: str(f, "clicks"), impressions: str(f, "impressions") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/attribution");
+  return { success: `Saved ₹${Number(r.data.amount).toLocaleString("en-IN")} for ${r.data.campaign} on ${r.data.date}. Any earlier figure for that day was replaced.` };
+}
+
+export async function importSpendAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "accountant");
+  const parsed = crm.parseSpendCsv(String(f.get("csv") ?? ""));
+  if (parsed.error) return { error: parsed.error };
+  const r = await crm.importSpend(await createClient(), parsed.rows);
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/attribution");
+  const errs = r.data.errors ?? [];
+  const msg = `${r.data.imported} line${r.data.imported === 1 ? "" : "s"} saved.`;
+  return errs.length ? { error: `${msg} ${errs.length} not saved: ${errs.slice(0, 5).map((e) => `line ${e.line + parsed.offset}: ${e.error}`).join("; ")}${errs.length > 5 ? "…" : ""}` }
+    : { success: msg };
+}

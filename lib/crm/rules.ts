@@ -66,3 +66,18 @@ export const leadInput = z.object({
   note: z.string().trim().max(1000).optional(),
   client_key: z.string().min(8).max(120).optional(),
 });
+
+/** Parses pasted lines: campaign code, date (YYYY-MM-DD), amount, clicks?, impressions? — comma or tab separated.
+ *  A header row is skipped; `offset` turns a data-row number back into the pasted line number. */
+export function parseSpendCsv(text: string): { rows: Record<string, string>[]; offset: number; error?: string } {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return { rows: [], offset: 0, error: "Paste at least one line." };
+  if (lines.length > 1001) return { rows: [], offset: 0, error: "Paste at most 1,000 lines at a time." };
+  const split = (l: string) => l.split(l.includes("\t") ? "\t" : ",").map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
+  const header = /campaign|code/i.test(split(lines[0])[0] ?? "");
+  const rows = (header ? lines.slice(1) : lines).map((l) => {
+    const [campaign = "", date = "", amount = "", clicks = "", impressions = ""] = split(l);
+    return { campaign, date, amount: amount.replace(/[₹\s]/g, ""), clicks, impressions };
+  });
+  return { rows, offset: header ? 1 : 0 };
+}

@@ -304,3 +304,34 @@ export async function setWaTemplateStatus(sb: SupabaseClient, raw: unknown) {
   if (!p.success) return invalid("Check the form.");
   return rpc(sb, "set_wa_template_status", { p_id: p.data.id, p_status: p.data.status });
 }
+
+// ---------------------------------------------------------------- Conversion analytics (Phase F)
+export type AttrRow = { leads: number; booked: number; won: number; revenue: number; conversion_pct: number | null };
+export type AttrCampaign = AttrRow & { code: string; name: string; channel: string; status: string; spend: number; clicks: number | null;
+  impressions: number | null; reached: number; refunded: number; days_to_convert: number | null; cost_per_lead: number | null;
+  cost_per_customer: number | null; roas: number | null };
+export type AttrReport = {
+  totals: { spend: number; leads: number; reached: number; booked: number; won: number; revenue: number; refunded: number;
+    days_to_convert: number | null; campaign_leads: number; campaign_won: number; campaign_revenue: number; paid_untagged: number;
+    cost_per_lead: number | null; cost_per_customer: number | null; roas: number | null; conversion_pct: number | null };
+  campaigns: AttrCampaign[];
+  sources: (AttrRow & { code: string; name: string; kind: string; reached: number })[];
+  branches: (AttrRow & { name: string })[];
+  weeks: { week: string; leads: number; won: number; revenue: number; spend: number }[];
+  lost_reasons: { reason: string; n: number }[];
+  shared_spend_note: number | null;
+};
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export async function recordSpend(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ campaign: uuid, date: ymd, amount: z.coerce.number().min(0, "Amount cannot be negative.").max(1000000),
+    clicks: z.coerce.number().int().min(0).optional(), impressions: z.coerce.number().int().min(0).optional() }).safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Choose the campaign, date and amount.");
+  const d = p.data;
+  return rpc<{ campaign: string; date: string; amount: number }>(sb, "record_campaign_spend",
+    { p_campaign: d.campaign, p_date: d.date, p_amount: d.amount, p_clicks: d.clicks ?? null, p_impressions: d.impressions ?? null, p_source: "manual" });
+}
+
+export const importSpend = (sb: SupabaseClient, rows: Record<string, string>[]) =>
+  rpc<{ imported: number; errors: { line: number; error: string }[] }>(sb, "import_campaign_spend", { p_rows: rows });

@@ -133,7 +133,7 @@ export default async function WhatsAppPage({ searchParams }: {
             <ul className="divide-y divide-black/5">
               {threads.length === 0 && <li className="py-6 text-center text-xs text-charcoal/50">No conversations here.{canManage && <> Try one from <Link className="underline" href="/sales/whatsapp?tab=setup">Setup &amp; demo</Link>.</>}</li>}
               {threads.map((t) => {
-                const waiting = t.last_preview && !t.last_preview.startsWith("You: ");
+                const waiting = t.last_preview && !t.last_preview.startsWith("You: ") && t.last_preview !== "Opted out (STOP)";
                 return (
                   <li key={t.id}>
                     <Link href={`/sales/whatsapp?f=${filter}&t=${t.id}`} className={`block rounded-lg px-2 py-2 ${current?.id === t.id ? "bg-black/5" : "hover:bg-black/[0.03]"}`}>
