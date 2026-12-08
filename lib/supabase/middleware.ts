@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const isPublicPath = (path: string) =>
-  path === "/login" || path === "/api/webhooks" || path.startsWith("/api/webhooks/");
+  path === "/login" || path === "/api/webhooks" || path.startsWith("/api/webhooks/") || path.startsWith("/api/automation/");
 
 /** Refreshes the Supabase session cookie and sends signed-out users to /login. */
 export async function updateSession(request: NextRequest) {
