@@ -45,6 +45,15 @@ Credentials to create in n8n (type "Custom Auth (templated)"):
 
 Campaign rows need the app's campaign code (e.g. put `CMP-25` at the start of the Google Ads campaign name).
 
+## At go-live: real ad campaigns (owner's decision, 9 Dec 2026: wait until go-live)
+When the demo data is cleared, add the live Google Ads campaigns to the app and set each one's **ad-platform name**
+to its exact Google Ads name (the daily import matches on it — no renaming needed):
+- Studio 25 Wedding Season 2026 - Claude assisted
+- Studio 25 Bridal Makeup 2026 - Claude assisted
+- Studio 25 Diwali Party Looks 2026 - Claude assisted
+Then switch on "Daily ad spend import". Until then it stays off, so real spend is never mixed with demo leads.
+The Windsor.ai invoice must be paid for the import to keep working.
+
 ## Switching on (owner's written approval)
 Pilot one branch for two weeks: `live_communications_enabled`, then `live_whatsapp_enabled` and `ai_receptionist_enabled`.
 `live_marketing_campaigns_enabled` stays off until consent lists are checked. Remove `test: true` from MIRA's tools only then.
