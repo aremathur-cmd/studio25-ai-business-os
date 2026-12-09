@@ -36,9 +36,9 @@ export function AppShell({
           </div>
         </div>
       </header>
-      <div className="flex flex-1 flex-col lg:flex-row">
+      <div className="flex flex-1 flex-col bg-charcoal lg:flex-row">
         <SideNav groups={navFor(ctx.role)} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 bg-ivory">
           <main className="mx-auto max-w-6xl px-4 py-6">
             <div className="mb-6">
               <h1 className="text-2xl font-semibold">{title}</h1>

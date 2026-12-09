@@ -60,9 +60,9 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
   return (
     <AppShell ctx={ctx} title="Assets & Branch Info" subtitle="OS 11 · Sales & Customer Engagement · Phase C">
       <nav className="mb-5 flex gap-4 text-sm">
-        <Link href="/sales/assets" className={tab === "library" ? "font-semibold underline" : "text-charcoal/60"}>Asset library</Link>
-        <Link href="/sales/assets?tab=branches" className={tab === "branches" ? "font-semibold underline" : "text-charcoal/60"}>Branch information</Link>
-        <Link href="/sales/assets?tab=guide" className={tab === "guide" ? "font-semibold underline" : "text-charcoal/60"}>Treatment guide</Link>
+        <Link scroll={false} href="/sales/assets" className={tab === "library" ? "font-semibold underline" : "text-charcoal/60"}>Asset library</Link>
+        <Link scroll={false} href="/sales/assets?tab=branches" className={tab === "branches" ? "font-semibold underline" : "text-charcoal/60"}>Branch information</Link>
+        <Link scroll={false} href="/sales/assets?tab=guide" className={tab === "guide" ? "font-semibold underline" : "text-charcoal/60"}>Treatment guide</Link>
       </nav>
 
       {tab === "guide" ? (
@@ -145,8 +145,8 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
           <div className="grid gap-6 xl:grid-cols-3">
             <section className="card p-5 xl:col-span-2">
               <div className="mb-3 flex flex-wrap gap-2 text-xs">
-                <Link href="/sales/assets" className={!q.kind ? "font-semibold underline" : "underline text-charcoal/60"}>All</Link>
-                {ASSET_KINDS.map((k) => <Link key={k} href={`/sales/assets?kind=${k}`} className={q.kind === k ? "font-semibold underline" : "underline text-charcoal/60"}>{ASSET_LABEL[k]}</Link>)}
+                <Link scroll={false} href="/sales/assets" className={!q.kind ? "font-semibold underline" : "underline text-charcoal/60"}>All</Link>
+                {ASSET_KINDS.map((k) => <Link scroll={false} key={k} href={`/sales/assets?kind=${k}`} className={q.kind === k ? "font-semibold underline" : "underline text-charcoal/60"}>{ASSET_LABEL[k]}</Link>)}
               </div>
               <ul className="divide-y divide-black/5">
                 {shown.length === 0 && <li className="py-4 text-sm text-charcoal/50">Nothing here yet.</li>}

@@ -55,7 +55,7 @@ export default async function AttributionPage({ searchParams }: { searchParams: 
         <button className="btn border border-black/10">Apply</button>
         <span className="flex gap-1 text-xs">
           {PRESETS.map(([label, n]) => (
-            <Link key={label} className="rounded-full border border-black/10 px-2.5 py-1" href={`/sales/attribution?${new URLSearchParams({ from: istDate(-n), to: istDate(), ...(branch ? { branch: branch.code } : {}) })}`}>{label}</Link>
+            <Link scroll={false} key={label} className="rounded-full border border-black/10 px-2.5 py-1" href={`/sales/attribution?${new URLSearchParams({ from: istDate(-n), to: istDate(), ...(branch ? { branch: branch.code } : {}) })}`}>{label}</Link>
           ))}
         </span>
         <a href={`/sales/attribution/export?${qs({})}`} className="ml-auto btn border border-black/10 text-xs">Download CSV</a>

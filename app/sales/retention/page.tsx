@@ -52,13 +52,13 @@ export default async function RetentionPage({ searchParams }: { searchParams: Pr
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
         {ctx.branches.length > 1 && (
           <>
-            <Link href="/sales/retention" className={`rounded-full px-2.5 py-1 ${!branch ? "bg-charcoal text-white" : "border border-black/10"}`}>All my branches</Link>
+            <Link scroll={false} href="/sales/retention" className={`rounded-full px-2.5 py-1 ${!branch ? "bg-charcoal text-white" : "border border-black/10"}`}>All my branches</Link>
             {ctx.branches.map((b) => (
-              <Link key={b.id} href={`/sales/retention?branch=${b.code}`} className={`rounded-full px-2.5 py-1 ${branch?.id === b.id ? "bg-charcoal text-white" : "border border-black/10"}`}>{b.name}</Link>
+              <Link scroll={false} key={b.id} href={`/sales/retention?branch=${b.code}`} className={`rounded-full px-2.5 py-1 ${branch?.id === b.id ? "bg-charcoal text-white" : "border border-black/10"}`}>{b.name}</Link>
             ))}
           </>
         )}
-        <Link href={link(showAll ? {} : { show: "all" })} className="ml-auto underline">{showAll ? "Hide customers already booked" : "Include customers already booked"}</Link>
+        <Link scroll={false} href={link(showAll ? {} : { show: "all" })} className="ml-auto underline">{showAll ? "Hide customers already booked" : "Include customers already booked"}</Link>
       </div>
 
       <section className="card mb-6 p-5">

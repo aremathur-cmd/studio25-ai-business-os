@@ -97,7 +97,7 @@ export default async function WhatsAppPage({ searchParams }: {
   const editing = templates.find((t) => t.id === q.edit);
 
   const tabLink = (t: string, label: string) => (
-    <Link href={`/sales/whatsapp${t === "inbox" ? "" : `?tab=${t}`}`}
+    <Link scroll={false} href={`/sales/whatsapp${t === "inbox" ? "" : `?tab=${t}`}`}
       className={`rounded-full px-3 py-1.5 text-sm ${tab === t ? "bg-charcoal text-white" : "border border-black/10"}`}>{label}</Link>
   );
 
@@ -127,7 +127,7 @@ export default async function WhatsAppPage({ searchParams }: {
           <section className="card p-3">
             <div className="mb-2 flex flex-wrap gap-1 text-xs">
               {[["open", "Open"], ["unread", "Unread"], ["mine", "Mine"], ["closed", "Closed"]].map(([k, l]) => (
-                <Link key={k} href={`/sales/whatsapp?f=${k}`} className={`rounded-full px-2.5 py-1 ${filter === k ? "bg-charcoal text-white" : "border border-black/10"}`}>{l}</Link>
+                <Link scroll={false} key={k} href={`/sales/whatsapp?f=${k}`} className={`rounded-full px-2.5 py-1 ${filter === k ? "bg-charcoal text-white" : "border border-black/10"}`}>{l}</Link>
               ))}
             </div>
             <ul className="divide-y divide-black/5">
@@ -136,7 +136,7 @@ export default async function WhatsAppPage({ searchParams }: {
                 const waiting = t.last_preview && !t.last_preview.startsWith("You: ") && t.last_preview !== "Opted out (STOP)";
                 return (
                   <li key={t.id}>
-                    <Link href={`/sales/whatsapp?f=${filter}&t=${t.id}`} className={`block rounded-lg px-2 py-2 ${current?.id === t.id ? "bg-black/5" : "hover:bg-black/[0.03]"}`}>
+                    <Link scroll={false} href={`/sales/whatsapp?f=${filter}&t=${t.id}`} className={`block rounded-lg px-2 py-2 ${current?.id === t.id ? "bg-black/5" : "hover:bg-black/[0.03]"}`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-medium">{t.name ?? `+91 ${t.phone}`}</span>
                         <span className="shrink-0 text-[11px] text-charcoal/50">{formatTime(t.last_message_at)}</span>
