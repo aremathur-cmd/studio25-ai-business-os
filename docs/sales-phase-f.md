@@ -35,3 +35,21 @@ Also: a WhatsApp STOP no longer leaves the conversation marked "waiting".
 
 ## Tests
 `tests/integration/attribution.test.sql` — 40 checks; `tests/unit/spend-csv.test.ts`.
+
+# Phase F, second half — customer retention
+
+Screen: **Sales → Customer Retention** (`/sales/retention`). Owner, managers and the front desk (their branches).
+
+- **Due for their next visit**: last paid visit of a service type + its usual gap (haircut 35 days, colour 42, treatments 90,
+  facials 30, waxing 28, hands & feet 30, nails 21, lashes 21, ayurveda 30; makeup none). The owner changes the gaps.
+  Shows 60 days overdue to a week ahead; customers already booked are hidden unless asked.
+- **Revisit reminders by WhatsApp** only with the customer's marketing opt-in (WhatsApp treats rebooking reminders as marketing),
+  from the owner-approved "Time for your next visit" template, once per visit; STOP, do-not-contact and spam are respected.
+  Staff press **Remind**; managers can remind everyone who opted in. Without opt-in: call.
+- **Thank-you + Google review request** the day after a paid visit, at most once a month per customer, with the branch's
+  review link — added to the hourly n8n job (needs the "Google review request" template approved).
+- **Numbers**: repeat rate, average gap between visits, lapsed (60+ days), revenue from returning vs new customers,
+  reminders sent and how many came back within 30 days.
+- **Attribution**: new column "With repeat visits" — everything campaign customers have paid since their first visit, and its return on spend.
+
+Migration `20261221000025_retention.sql`. Tests: `tests/integration/retention.test.sql` (32 checks).

@@ -26,10 +26,13 @@ export default async function AttributionPage({ searchParams }: { searchParams: 
   const to = DATE.test(q.to ?? "") ? q.to! : istDate();
   const branch = ctx.branches.find((b) => b.code === q.branch);
   const sb = await createClient();
-  const [{ data, error }, { data: camps }] = await Promise.all([
+  const [{ data, error }, { data: camps }, { data: life }] = await Promise.all([
     sb.rpc("attribution_report", { p_from: from, p_to: to, p_branch: branch?.id ?? null }),
     sb.from("campaigns").select("id, code, name, status").in("status", ["live", "completed", "approved"]).order("code", { ascending: false }),
+    sb.rpc("attribution_lifetime", { p_from: from, p_to: to, p_branch: branch?.id ?? null }),
   ]);
+  const lifetime = (life ?? {}) as Record<string, { customers: number; lifetime_revenue: number }>;
+  const lifeTotal = Object.values(lifetime).reduce((a, x) => a + Number(x.lifetime_revenue), 0);
   const r = data as AttrReport | null;
   const t = r?.totals;
   const campaigns = (camps ?? []) as { id: string; code: string; name: string; status: string }[];
@@ -99,13 +102,23 @@ export default async function AttributionPage({ searchParams }: { searchParams: 
           <section className="card mb-6 p-5">
             <h2 className="mb-1 font-semibold">Campaigns</h2>
             <p className="mb-3 text-xs text-charcoal/50">Leads are counted by the day they enquired; spend by the day it was spent. Revenue is the first paid, verified invoice of each lead, less refunds.</p>
-            <DataTable head={["Campaign", "Channel", "Spend", "Leads", "Booked", "Customers", "Revenue", "Cost / lead", "Cost / customer", "ROAS", "Days"]}
+            <DataTable head={["Campaign", "Channel", "Spend", "Leads", "Booked", "Customers", "Revenue", "Cost / lead", "Cost / customer", "ROAS", "With repeat visits", "Days"]}
               empty="No campaign spend or campaign leads in this period."
-              rows={(r?.campaigns ?? []).map((c) => [
-                <span key="n">{c.name}<span className="block text-[11px] text-charcoal/50">{c.code} · {c.status}</span></span>, c.channel,
-                money(c.spend), c.leads, c.booked, c.won, money(c.revenue), money(c.cost_per_lead), money(c.cost_per_customer),
-                <span key="r" className={c.roas == null ? "" : c.roas >= 1 ? "text-emerald" : "text-rose"}>{roas(c.roas)}</span>, days(c.days_to_convert),
-              ])} />
+              rows={(r?.campaigns ?? []).map((c) => {
+                const lt = lifetime[c.code];
+                const ltRoas = lt && c.spend > 0 ? Math.round((Number(lt.lifetime_revenue) / c.spend) * 100) / 100 : null;
+                return [
+                  <span key="n">{c.name}<span className="block text-[11px] text-charcoal/50">{c.code} · {c.status}</span></span>, c.channel,
+                  money(c.spend), c.leads, c.booked, c.won, money(c.revenue), money(c.cost_per_lead), money(c.cost_per_customer),
+                  <span key="r" className={c.roas == null ? "" : c.roas >= 1 ? "text-emerald" : "text-rose"}>{roas(c.roas)}</span>,
+                  <span key="l" title="Everything these customers have paid since their first visit">{lt ? money(lt.lifetime_revenue) : "—"}
+                    {ltRoas != null && <span className={`block text-[11px] ${ltRoas >= 1 ? "text-emerald" : "text-rose"}`}>{roas(ltRoas)}</span>}</span>,
+                  days(c.days_to_convert),
+                ];
+              })} />
+            {t && t.spend > 0 && lifeTotal > 0 && (
+              <p className="mt-2 text-xs text-charcoal/60">Counting their repeat visits too, customers from these campaigns have paid {formatLakh(lifeTotal)} so far: a return of {roas(Math.round((lifeTotal / t.spend) * 100) / 100)} on the spend.</p>
+            )}
           </section>
 
           <div className="mb-6 grid gap-6 xl:grid-cols-2">
@@ -162,7 +175,7 @@ export default async function AttributionPage({ searchParams }: { searchParams: 
             <li><b>Cost per paying customer</b>: spend ÷ campaign leads who paid.</li>
             <li><b>ROAS</b>: revenue from campaign leads ÷ spend. Above 1× pays for itself on the first visit.</li>
             <li>A lead counts as a customer only when an invoice is paid and verified (online payments checked), within 60 days.</li>
-            <li>Repeat visits are not counted here: this is first-visit value, so ROAS is conservative.</li>
+            <li>ROAS counts the first visit; &quot;With repeat visits&quot; adds everything those customers paid since (see Customer Retention).</li>
           </ul>
           {ctx.role === "owner" && (
             <ActionForm action={attributeAction} className="mt-3">

@@ -442,3 +442,32 @@ export async function transferPhoneAction(_p: ActionState, f: FormData): Promise
   revalidatePath("/sales/settings");
   return { success: "Saved. MIRA hands this branch's calls to that number." };
 }
+
+// ---------------------------------------------------------------- Retention (Phase F, second half)
+export async function revisitAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager", "receptionist");
+  const r = await crm.sendRevisit(await createClient(), { customer: str(f, "customer"), category: str(f, "category") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/retention");
+  revalidatePath("/sales/whatsapp");
+  return { success: r.data.status === "simulated" ? "Reminder saved in WhatsApp (demo, not sent)." : "Reminder queued to send." };
+}
+
+export async function revisitAllAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner", "manager");
+  const r = await crm.queueRevisits(await createClient(), str(f, "branch"));
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/retention");
+  revalidatePath("/sales/whatsapp");
+  const sk = r.data.skipped ?? [];
+  return { success: `${r.data.queued} reminder${r.data.queued === 1 ? "" : "s"} prepared for customers who opted in to marketing.` +
+    (sk.length ? ` Skipped ${sk.length}: ${[...new Set(sk.map((x) => x.reason))].slice(0, 2).join("; ")}.` : "") };
+}
+
+export async function retentionRuleAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  await requireRole("owner");
+  const r = await crm.setRetentionRule(await createClient(), { category: str(f, "category"), days: str(f, "days") });
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/sales/retention");
+  return { success: "Saved." };
+}

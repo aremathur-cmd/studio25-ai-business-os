@@ -240,10 +240,10 @@ export async function setGuideStatus(sb: SupabaseClient, raw: unknown) {
 
 // ---------------------------------------------------------------- WhatsApp inbox (Phase E)
 // Nothing here sends a message: the database keeps it as "simulated" in demo mode, or queues it for n8n when live.
-export const WA_PURPOSES = ["general", "confirmation", "reminder", "no_show", "review", "info", "campaign"] as const;
+export const WA_PURPOSES = ["general", "confirmation", "reminder", "no_show", "review", "info", "campaign", "revisit"] as const;
 export const WA_PURPOSE_LABEL: Record<string, string> = {
   general: "General", confirmation: "Booking confirmation", reminder: "Reminder (day before)", no_show: "Missed appointment",
-  review: "Review request", info: "Information", campaign: "Campaign (marketing)",
+  review: "Review request", info: "Information", campaign: "Campaign (marketing)", revisit: "Time for next visit (marketing)",
 };
 export const WA_STATUS_LABEL: Record<string, string> = {
   received: "Received", simulated: "Demo — not sent", queued: "Queued", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Failed",
@@ -351,4 +351,30 @@ export async function setTransferPhone(sb: SupabaseClient, raw: unknown) {
   const p = z.object({ branch: uuid, phone: z.string().trim().max(20).optional() }).safeParse(raw);
   if (!p.success) return invalid("Choose the branch.");
   return rpc(sb, "set_transfer_phone", { p_branch: p.data.branch, p_phone: p.data.phone ?? null });
+}
+
+// ---------------------------------------------------------------- Retention (Phase F, second half)
+export type DueRow = { customer_id: string; customer: string; phone_last4: string; branch: string; category: string; category_id: string;
+  service: string; last_visit: string; due_date: string; days_overdue: number; visits: number; lifetime_spend: number;
+  whatsapp_ok: boolean; marketing_ok: boolean; reminded: boolean; upcoming_appointment: boolean };
+export type RetentionSummary = { customers: number; repeat_customers: number; repeat_pct: number | null; avg_gap_days: number | null;
+  avg_spend: number | null; lapsed_60: number; due_7: number; reminders_30: number; came_back_after_reminder: number;
+  last_30: { new_revenue: number; returning_revenue: number; new_customers: number; returning_visits: number } };
+
+export async function sendRevisit(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ customer: uuid, category: uuid }).safeParse(raw);
+  if (!p.success) return invalid("Choose the customer.");
+  return rpc<{ id: string; status: string; note: string | null; thread_id: string }>(sb, "send_revisit_reminder",
+    { p_customer: p.data.customer, p_category: p.data.category });
+}
+
+export const queueRevisits = (sb: SupabaseClient, branch?: string) =>
+  rpc<{ queued: number; skipped: { customer: string; reason: string }[] }>(sb, "queue_revisit_reminders", { p_branch: branch ?? null });
+
+export async function setRetentionRule(sb: SupabaseClient, raw: unknown) {
+  const p = z.object({ category: uuid, days: z.string().trim().optional() }).safeParse(raw);
+  if (!p.success) return invalid("Choose the service type.");
+  const days = p.data.days ? Number(p.data.days) : null;
+  if (days !== null && (!Number.isInteger(days) || days < 7 || days > 365)) return invalid("Choose 7 to 365 days, or leave it empty to switch reminders off.");
+  return rpc(sb, "set_retention_rule", { p_category: p.data.category, p_days: days });
 }
