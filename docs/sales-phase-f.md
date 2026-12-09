@@ -53,3 +53,18 @@ Screen: **Sales → Customer Retention** (`/sales/retention`). Owner, managers a
 - **Attribution**: new column "With repeat visits" — everything campaign customers have paid since their first visit, and its return on spend.
 
 Migration `20261221000025_retention.sql`. Tests: `tests/integration/retention.test.sql` (32 checks).
+
+## Check-in details (consent and "How did you hear about us?")
+
+The salon floor check-in form now has:
+
+- **How did you hear about us?** (optional, for new customers): Google search / Maps, Google ad, Instagram, Facebook / Instagram ad, Friend or family, Passing by, Our website, WhatsApp.
+- Two boxes, ticked only when the customer says yes: **WhatsApp updates about their bookings** and **Offers and revisit reminders** (offers imply WhatsApp yes).
+
+What happens (`record_check_in_details`, migration 26):
+
+- Ticked boxes record consent with source `check-in`. Unticked boxes record nothing and never withdraw an earlier yes; STOP on WhatsApp still opts a customer out.
+- For a customer with no earlier paid bill, the answer becomes their lead source. If no enquiry is open for that phone, a lead is created at stage *visited* (no call task), so the first paid bill is attributed to that source on the Attribution page.
+- If an enquiry is already open (for example from a Google ad), that enquiry keeps its own source.
+- Returning customers get no new lead.
+- Owner, manager and receptionist of that branch only. Tests: `tests/integration/check-in.test.sql` (21).

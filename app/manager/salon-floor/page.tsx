@@ -8,6 +8,7 @@ import { pickBranch } from "@/lib/branch";
 import { createClient } from "@/lib/supabase/server";
 import { formatINR, formatTime } from "@/lib/format";
 import { checkIn, closeVisit } from "./actions";
+import { HEARD_FROM } from "@/lib/operations";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,18 @@ export default async function SalonFloorPage({ searchParams }: { searchParams: P
               <label htmlFor="name" className="mb-1 block text-sm font-medium">Name <span className="font-normal text-charcoal/50">(new customers)</span></label>
               <input id="name" name="name" maxLength={80} className="field" />
             </div>
+            <div>
+              <label htmlFor="heardFrom" className="mb-1 block text-sm font-medium">How did you hear about us? <span className="font-normal text-charcoal/50">(new customers)</span></label>
+              <select id="heardFrom" name="heardFrom" defaultValue="" className="field">
+                <option value="">— Not asked —</option>
+                {HEARD_FROM.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </div>
+            <fieldset className="space-y-2 rounded-md border border-charcoal/10 p-3 text-sm">
+              <legend className="px-1 text-xs text-charcoal/60">Ask the customer — tick only if they say yes</legend>
+              <label className="flex items-start gap-2"><input type="checkbox" name="waConsent" className="mt-0.5" /> WhatsApp updates about their bookings</label>
+              <label className="flex items-start gap-2"><input type="checkbox" name="mkConsent" className="mt-0.5" /> Offers and revisit reminders on WhatsApp</label>
+            </fieldset>
             <SubmitButton className="btn-primary w-full">Check in</SubmitButton>
           </ActionForm>
         </div>

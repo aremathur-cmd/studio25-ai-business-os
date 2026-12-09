@@ -19,6 +19,33 @@ export async function openVisit(sb: SupabaseClient, raw: unknown): Promise<OpRes
   return error ? fail(error) : { ok: true, data };
 }
 
+export const HEARD_FROM = [
+  ["google_business", "Google search / Maps"],
+  ["google_ads", "Google ad"],
+  ["instagram", "Instagram"],
+  ["meta_ads", "Facebook / Instagram ad"],
+  ["referral", "Friend or family"],
+  ["walk_in", "Passing by"],
+  ["website", "Our website"],
+  ["whatsapp", "WhatsApp"],
+] as const;
+
+const checkInDetailsInput = z.object({
+  visitId: z.string().uuid(),
+  whatsapp: z.boolean(),
+  marketing: z.boolean(),
+  heardFrom: z.enum(HEARD_FROM.map(([c]) => c) as [string, ...string[]]).optional(),
+});
+
+export async function recordCheckInDetails(sb: SupabaseClient, raw: unknown): Promise<OpResult<{ lead_id: string | null }>> {
+  const p = checkInDetailsInput.safeParse(raw);
+  if (!p.success) return invalid(p.error.issues[0]?.message ?? "Check the details.");
+  const { data, error } = await sb.rpc("record_check_in_details", {
+    p_visit: p.data.visitId, p_whatsapp: p.data.whatsapp, p_marketing: p.data.marketing, p_heard_from: p.data.heardFrom ?? null,
+  });
+  return error ? fail(error) : { ok: true, data };
+}
+
 export async function closeVisit(sb: SupabaseClient, visitId: unknown): Promise<OpResult<{ id: string; status: string }>> {
   const p = z.string().uuid().safeParse(visitId);
   if (!p.success) return invalid("Invalid visit.");
