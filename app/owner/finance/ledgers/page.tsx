@@ -378,8 +378,9 @@ export default async function LedgersPage({ searchParams }: {
               <li><strong>Goods received</strong> (stock in, owed to supplier) and <strong>supplier invoices paid</strong> (from bank).</li>
               <li><strong>Payroll</strong> when approved and when paid; <strong>salary advances</strong> when given.</li>
               <li><strong>Real ad spend</strong> for each finished month (demo figures are left out).</li>
+              <li><strong>Memberships:</strong> money received is owed to the customer until used; the bonus part counts as a discount when used; unused paid value is released on expiry.</li>
             </ul>
-            <p>Not yet: membership sales and redemptions (with Customers &amp; memberships), GST input credit on purchases, and depreciation. Ask your accountant to review these rules before you rely on the books.</p>
+            <p>Not yet: GST input credit on purchases, and depreciation. Ask your accountant to review these rules before you rely on the books.</p>
             <p>n8n can post every night with the automation token (job <code>post-ledgers</code>).</p>
           </div>
         </section>

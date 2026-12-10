@@ -100,10 +100,22 @@ CSV exports: the trial balance, and the journal with one line per row for Tally 
 
 ### Not yet / for the accountant to confirm
 
-- Membership sales and redemptions (with Customers & memberships), using account 2300.
 - GST input credit on purchases: stock is held at GST-inclusive cost, as the stock module does.
 - Depreciation, fixed assets and loans.
 - Card / UPI charges deducted at settlement: record these as a journal (Dr Bank and Bank & card charges / Cr collections).
 - GST returns (GSTR-1 / 3B) are not produced.
 
 These rules are a starting point. The accountant should review them before you rely on the books.
+
+## Memberships (migration 30)
+
+| Event | Entry |
+|---|---|
+| Membership sold (cash / UPI / card, in the day-end) | Dr Cash / UPI / Card collections, Cr 2300 Membership balances owed |
+| Bill paid from a membership | Dr 2300 (paid share = amount × price ÷ value), Dr 4020 Membership bonus value used (the rest), Cr Customer receivables |
+| Membership expires with value left | Dr 2300 (unused paid share), Cr 4900 Other income |
+| Memberships sold before the OS | One opening entry: Dr 3100 Opening balances, Cr 2300 |
+
+Example: Gold is ₹10,000 for ₹15,000 of services. Using ₹3,000 of it moves ₹2,000 out of 2300 and books ₹1,000 as bonus value (a discount on sales).
+GST timing on membership advances should be confirmed by the accountant; prices are treated as GST-inclusive when the bill is raised.
+Tests: `tests/integration/memberships.test.sql` (43).

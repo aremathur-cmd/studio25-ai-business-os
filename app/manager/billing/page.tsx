@@ -7,6 +7,7 @@ import { pickBranch } from "@/lib/branch";
 import { createClient } from "@/lib/supabase/server";
 import { formatBusinessDate, formatINR, formatTime, istDate } from "@/lib/format";
 import { createInvoice, recordPayment, verifyPayment } from "./actions";
+import { redeemMembershipAction } from "@/lib/memberships/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ type Unbilled = {
 
 type OpenInvoice = {
   id: string;
+  customer_id: string;
   invoice_no: string;
   business_date: string;
   total: number;
@@ -40,6 +42,7 @@ type PendingPayment = {
   business_date: string;
   received_at: string;
   invoices: { invoice_no: string; customers: { full_name: string } | null } | null;
+  sale: { membership_no: string; customers: { full_name: string } | null } | null;
 };
 
 type TodayPayment = { method: string; amount: number; status: string };
@@ -76,7 +79,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       .order("performed_at"),
     supabase
       .from("invoices")
-      .select("id, invoice_no, business_date, total, paid_amount, status, customers(full_name, phone), invoice_items(description, amount)")
+      .select("id, customer_id, invoice_no, business_date, total, paid_amount, status, customers(full_name, phone), invoice_items(description, amount)")
       .eq("branch_id", branch.id)
       .in("status", ["unpaid", "partially_paid"])
       .order("business_date", { ascending: false })
@@ -84,7 +87,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       .limit(50),
     supabase
       .from("payments")
-      .select("id, method, amount, reference, business_date, received_at, invoices(invoice_no, customers(full_name))")
+      .select("id, method, amount, reference, business_date, received_at, invoices(invoice_no, customers(full_name)), sale:customer_memberships!payments_membership_sale_id_fkey(membership_no, customers(full_name))")
       .eq("branch_id", branch.id)
       .eq("status", "pending")
       .order("received_at")
@@ -104,6 +107,13 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   }
 
   const invoices = (invoiceData ?? []) as unknown as OpenInvoice[];
+  const custIds = [...new Set(invoices.map((i) => i.customer_id))];
+  const { data: memData } = custIds.length
+    ? await supabase.from("customer_memberships").select("id, customer_id, membership_no, entitlement, redeemed, expires_on, membership_plans(name)")
+        .in("customer_id", custIds).eq("status", "active").gte("expires_on", today)
+    : { data: [] };
+  const memberships = ((memData ?? []) as unknown as { id: string; customer_id: string; membership_no: string; entitlement: number; redeemed: number;
+    expires_on: string; membership_plans: { name: string } | null }[]).filter((m) => Number(m.entitlement) > Number(m.redeemed));
   const pending = (pendingData ?? []) as unknown as PendingPayment[];
   const todayPayments = ((todayData ?? []) as TodayPayment[]).filter((p) => p.status !== "exception");
   const sumBy = (m: string) => todayPayments.filter((p) => p.method === m).reduce((s, p) => s + Number(p.amount), 0);
@@ -215,6 +225,18 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                     </label>
                     <SubmitButton className="btn-approve py-1.5">Record payment</SubmitButton>
                   </ActionForm>
+                  {memberships.filter((m) => m.customer_id === inv.customer_id).map((m) => {
+                    const left = Number(m.entitlement) - Number(m.redeemed);
+                    return (
+                      <ActionForm key={m.id} action={redeemMembershipAction} className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-gold-soft/50 px-2 py-1.5">
+                        <input type="hidden" name="invoiceId" value={inv.id} />
+                        <input type="hidden" name="membership" value={m.id} />
+                        <span className="text-xs">{m.membership_plans?.name} membership {m.membership_no}: <strong>{formatINR(left)}</strong> left · valid till {formatBusinessDate(m.expires_on)}</span>
+                        <input name="amount" type="number" min={1} step="0.01" defaultValue={Math.min(due, left)} className="field w-28 py-1 text-sm" />
+                        <SubmitButton className="btn border border-black/10 py-1 text-xs">Pay from membership</SubmitButton>
+                      </ActionForm>
+                    );
+                  })}
                 </li>
               );
             })}
@@ -243,7 +265,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                       <span className="ml-2 font-mono text-xs">{p.reference}</span>
                     </p>
                     <p className="text-xs text-charcoal/50">
-                      {p.invoices?.invoice_no} · {p.invoices?.customers?.full_name} · {formatBusinessDate(p.business_date)}, {formatTime(p.received_at)}
+                      {p.invoices ? `${p.invoices.invoice_no} · ${p.invoices.customers?.full_name}` : `Membership ${p.sale?.membership_no} · ${p.sale?.customers?.full_name}`} · {formatBusinessDate(p.business_date)}, {formatTime(p.received_at)}
                     </p>
                   </div>
                   <input name="note" maxLength={300} placeholder="Note (required for exception)" className="field w-56 py-1.5 text-sm" />
