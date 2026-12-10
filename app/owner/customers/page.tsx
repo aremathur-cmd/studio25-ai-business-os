@@ -81,7 +81,7 @@ export default async function CustomersPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-charcoal/50">Plan values follow the blueprint; confirm them against the current website. In the books, the paid part of an unused balance is owed to the customer; the bonus part is counted as a discount only when it is used.</p>
+        <p className="mt-3 text-xs text-charcoal/50">Plan values follow the blueprint; confirm them against the current website. Only VIP covers hair colour, smoothening / keratin / botox and bond repair. In the books, the paid part of an unused balance is owed to the customer; the bonus part is counted as a discount only when it is used.</p>
       </section>
 
       <section className="card mt-6 p-5">

@@ -119,3 +119,5 @@ These rules are a starting point. The accountant should review them before you r
 Example: Gold is ₹10,000 for ₹15,000 of services. Using ₹3,000 of it moves ₹2,000 out of 2300 and books ₹1,000 as bonus value (a discount on sales).
 GST timing on membership advances should be confirmed by the accountant; prices are treated as GST-inclusive when the bill is raised.
 Tests: `tests/integration/memberships.test.sql` (43).
+
+**Rule (migration 31):** chemical services (all hair colour, smoothening / keratin / botox, bond repair; `services.is_chemical`) can be paid from a membership only if the plan covers them (`membership_plans.covers_chemical`, VIP only). Other plans can pay at most the non-chemical part of a bill.

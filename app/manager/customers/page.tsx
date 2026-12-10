@@ -10,7 +10,7 @@ import { addCustomerNoteAction, sellMembershipAction } from "@/lib/memberships/a
 export const dynamic = "force-dynamic";
 
 type Hit = { id: string; code: string; name: string; phone: string; balance: number; last_visit: string | null };
-type Plan = { code: string; name: string; price: number; entitlement: number; validity_months: number };
+type Plan = { code: string; name: string; price: number; entitlement: number; validity_months: number; covers_chemical: boolean };
 type Profile = {
   customer: { id: string; code: string; name: string; phone: string; email: string | null; since: string; lead_source: string | null; preferred_branch: string | null };
   stats: { visits: number; first_visit: string | null; last_visit: string | null; branches: number };
@@ -32,7 +32,7 @@ export default async function CustomersDeskPage({ searchParams }: { searchParams
   const branch = pickBranch(ctx, q.branch);
   const sb = await createClient();
   const [{ data: plansData }, hitsRes, profRes] = await Promise.all([
-    sb.from("membership_plans").select("code, name, price, entitlement, validity_months").order("price"),
+    sb.from("membership_plans").select("code, name, price, entitlement, validity_months, covers_chemical").order("price"),
     q.q ? sb.rpc("customer_search", { p_q: q.q }) : Promise.resolve({ data: null, error: null }),
     q.c ? sb.rpc("customer_profile", { p_customer: q.c }) : Promise.resolve({ data: null, error: null }),
   ]);
@@ -72,7 +72,7 @@ export default async function CustomersDeskPage({ searchParams }: { searchParams
       {(q.sell === "new" || (prof && q.sell === "1")) && branch && (
         <section className="card mb-5 p-5">
           <h2 className="mb-1 font-semibold">Sell a membership{prof ? ` to ${prof.customer.name}` : ""}</h2>
-          <p className="mb-3 text-xs text-charcoal/50">The customer pays now; the full value can be used for services at any Studio 25 branch until it expires.</p>
+          <p className="mb-3 text-xs text-charcoal/50">The customer pays now; the value can be used at any Studio 25 branch until it expires. Hair colour, smoothening / keratin / botox and bond repair are covered only by VIP.</p>
           <ActionForm action={sellMembershipAction} className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <input type="hidden" name="branch" value={branch.id} />
             {prof ? (
@@ -82,7 +82,7 @@ export default async function CustomersDeskPage({ searchParams }: { searchParams
               <label>Name (new customers)<input name="name" maxLength={80} className="field mt-1" /></label>
             </>)}
             <label className={prof ? "sm:col-span-2" : ""}>Plan<select name="plan" className="field mt-1">
-              {plans.map((p) => <option key={p.code} value={p.code}>{p.name}: pay {formatINR(p.price)}, get {formatINR(p.entitlement)} · {p.validity_months} months</option>)}</select></label>
+              {plans.map((p) => <option key={p.code} value={p.code}>{p.name}: pay {formatINR(p.price)}, get {formatINR(p.entitlement)} · {p.validity_months} months{p.covers_chemical ? " · includes colour & chemical" : ""}</option>)}</select></label>
             <label>Paid by<select name="method" defaultValue="upi" className="field mt-1"><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option></select></label>
             <label>UTR / RRN (UPI & card)<input name="reference" maxLength={40} className="field mt-1" /></label>
             <div className="sm:col-span-4 flex gap-2"><SubmitButton className="btn-approve">Sell membership</SubmitButton>

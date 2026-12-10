@@ -195,6 +195,7 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
         features: [
           "Memberships: Beginner ₹1,000→₹1,100 · Silver ₹3,000→₹3,600 · Pro ₹5,000→₹6,500 · Gold ₹10,000→₹15,000 · VIP ₹25,000→₹50,000",
           "Sold at the desk by cash, UPI or card; used at any branch; expiry and bonus value booked correctly in the ledgers",
+          "Chemical services (colour, smoothening / keratin / botox, bond repair) only from VIP",
           "Expiring-soon list for reminder calls",
         ] },
       { href: "/manager/customers", label: "Customer desk", roles: ["owner", "manager", "receptionist"], status: "live", milestone: 5,

@@ -31,7 +31,7 @@ type OpenInvoice = {
   paid_amount: number;
   status: string;
   customers: { full_name: string; phone: string } | null;
-  invoice_items: { description: string; amount: number }[];
+  invoice_items: { description: string; amount: number; service_entries: { services: { is_chemical: boolean } | null } | null }[];
 };
 
 type PendingPayment = {
@@ -79,7 +79,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       .order("performed_at"),
     supabase
       .from("invoices")
-      .select("id, customer_id, invoice_no, business_date, total, paid_amount, status, customers(full_name, phone), invoice_items(description, amount)")
+      .select("id, customer_id, invoice_no, business_date, total, paid_amount, status, customers(full_name, phone), invoice_items(description, amount, service_entries(services(is_chemical))))")
       .eq("branch_id", branch.id)
       .in("status", ["unpaid", "partially_paid"])
       .order("business_date", { ascending: false })
@@ -109,11 +109,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const invoices = (invoiceData ?? []) as unknown as OpenInvoice[];
   const custIds = [...new Set(invoices.map((i) => i.customer_id))];
   const { data: memData } = custIds.length
-    ? await supabase.from("customer_memberships").select("id, customer_id, membership_no, entitlement, redeemed, expires_on, membership_plans(name)")
+    ? await supabase.from("customer_memberships").select("id, customer_id, membership_no, entitlement, redeemed, expires_on, membership_plans(name, covers_chemical)")
         .in("customer_id", custIds).eq("status", "active").gte("expires_on", today)
     : { data: [] };
   const memberships = ((memData ?? []) as unknown as { id: string; customer_id: string; membership_no: string; entitlement: number; redeemed: number;
-    expires_on: string; membership_plans: { name: string } | null }[]).filter((m) => Number(m.entitlement) > Number(m.redeemed));
+    expires_on: string; membership_plans: { name: string; covers_chemical: boolean } | null }[]).filter((m) => Number(m.entitlement) > Number(m.redeemed));
   const pending = (pendingData ?? []) as unknown as PendingPayment[];
   const todayPayments = ((todayData ?? []) as TodayPayment[]).filter((p) => p.status !== "exception");
   const sumBy = (m: string) => todayPayments.filter((p) => p.method === m).reduce((s, p) => s + Number(p.amount), 0);
@@ -227,12 +227,22 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   </ActionForm>
                   {memberships.filter((m) => m.customer_id === inv.customer_id).map((m) => {
                     const left = Number(m.entitlement) - Number(m.redeemed);
+                    const chem = inv.invoice_items.filter((i) => i.service_entries?.services?.is_chemical).reduce((t, i) => t + Number(i.amount), 0);
+                    const room = m.membership_plans?.covers_chemical ? due : Math.max(0, Math.min(due, Number(inv.total) - chem - Number(inv.paid_amount)));
+                    if (room <= 0) {
+                      return (
+                        <p key={m.id} className="mt-2 rounded-lg bg-black/[0.03] px-2 py-1.5 text-xs text-charcoal/60">
+                          {m.membership_plans?.name} membership {m.membership_no} ({formatINR(left)} left) does not cover colour and chemical treatments — only VIP does.
+                        </p>
+                      );
+                    }
                     return (
                       <ActionForm key={m.id} action={redeemMembershipAction} className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-gold-soft/50 px-2 py-1.5">
                         <input type="hidden" name="invoiceId" value={inv.id} />
                         <input type="hidden" name="membership" value={m.id} />
                         <span className="text-xs">{m.membership_plans?.name} membership {m.membership_no}: <strong>{formatINR(left)}</strong> left · valid till {formatBusinessDate(m.expires_on)}</span>
-                        <input name="amount" type="number" min={1} step="0.01" defaultValue={Math.min(due, left)} className="field w-28 py-1 text-sm" />
+                        <input name="amount" type="number" min={1} step="0.01" defaultValue={Math.min(room, left)} className="field w-28 py-1 text-sm" />
+                        {!m.membership_plans?.covers_chemical && chem > 0 && <span className="text-xs text-charcoal/50">colour / chemical part ({formatINR(chem)}) needs another payment</span>}
                         <SubmitButton className="btn border border-black/10 py-1 text-xs">Pay from membership</SubmitButton>
                       </ActionForm>
                     );
