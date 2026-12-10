@@ -21,23 +21,22 @@ create or replace function private.campaign_channel_ok(p text) returns boolean l
   select p in ('Instagram', 'Facebook', 'Meta Ads', 'Google Ads', 'Google Business Profile', 'WhatsApp', 'Website', 'YouTube', 'Offline')
 $$;
 
--- Owner: any campaign. Manager: drafts for their own branch only.
+-- Owner only: marketing and competitor intelligence are run by the owner, not the branches.
 create or replace function public.save_campaign(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
-  v_org uuid := private.current_org_id(); v_role text := private.current_app_role(); c public.campaigns;
+  v_org uuid := private.current_org_id(); c public.campaigns;
   v_id uuid := nullif(p->>'id', '')::uuid; v_branch uuid := nullif(p->>'branch_id', '')::uuid; v_code text;
   v_start date := nullif(p->>'start_date', '')::date; v_end date := nullif(p->>'end_date', '')::date;
   v_budget numeric := coalesce(nullif(p->>'budget', '')::numeric, 0);
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   if length(trim(coalesce(p->>'name', ''))) not between 3 and 120 then raise exception 'Give the campaign a name (3–120 characters)'; end if;
   if not private.campaign_channel_ok(p->>'channel') then raise exception 'Choose a channel'; end if;
   if length(trim(coalesce(p->>'objective', ''))) not between 3 and 200 then raise exception 'Say what the campaign should achieve'; end if;
   if v_budget < 0 or v_budget > 5000000 then raise exception 'Budget must be between 0 and 50 lakh'; end if;
   if v_start is not null and v_end is not null and v_end < v_start then raise exception 'The end date is before the start date'; end if;
   if v_branch is not null then perform private.require_branch(v_branch); end if;
-  if v_role = 'manager' and v_branch is null then raise exception 'Managers plan campaigns for their own branch; the owner plans all-branch ones'; end if;
   if nullif(p->>'landing_url', '') is not null and p->>'landing_url' !~ '^https://[^\s]+$' then raise exception 'The landing page must be an https:// link'; end if;
 
   if v_id is null then
@@ -52,9 +51,6 @@ begin
     select * into c from public.campaigns where id = v_id and org_id = v_org for update;
     if not found then raise exception 'Campaign not found'; end if;
     if c.status not in ('draft', 'awaiting_approval') then raise exception 'Only drafts can be edited. Approved and live campaigns keep what was approved'; end if;
-    if v_role = 'manager' and (c.branch_id is null or not private.has_branch_access(c.branch_id) or c.status <> 'draft') then
-      raise exception 'Managers can edit their own branch''s drafts only';
-    end if;
     update public.campaigns set name = trim(p->>'name'), channel = p->>'channel', branch_id = v_branch, objective = trim(p->>'objective'),
            start_date = v_start, end_date = v_end, budget = v_budget, brief = nullif(trim(p->>'brief'), ''), offer = nullif(trim(p->>'offer'), ''),
            audience = nullif(trim(p->>'audience'), ''), landing_url = nullif(p->>'landing_url', ''),
@@ -67,14 +63,11 @@ end $$;
 
 create or replace function public.campaign_action(p_id uuid, p_action text, p_note text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare v_org uuid := private.current_org_id(); v_role text := private.current_app_role(); c public.campaigns; v_new text;
+declare v_org uuid := private.current_org_id(); c public.campaigns; v_new text;
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   select * into c from public.campaigns where id = p_id and org_id = v_org for update;
   if not found then raise exception 'Campaign not found'; end if;
-  if v_role = 'manager' and (c.branch_id is null or not private.has_branch_access(c.branch_id) or p_action <> 'submit') then
-    raise exception 'permission denied: only the owner can do that';
-  end if;
   if p_action = 'submit' then
     if c.status <> 'draft' then raise exception 'Only drafts can be sent for approval'; end if;
     if c.start_date is null or c.end_date is null then raise exception 'Add start and end dates first'; end if;
@@ -143,16 +136,15 @@ create index content_posts_date_idx on public.content_posts (org_id, planned_for
 create or replace function public.save_content(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
-  v_org uuid := private.current_org_id(); v_role text := private.current_app_role(); c public.content_posts;
+  v_org uuid := private.current_org_id(); c public.content_posts;
   v_id uuid := nullif(p->>'id', '')::uuid; v_branch uuid := nullif(p->>'branch_id', '')::uuid;
   v_camp uuid := nullif(p->>'campaign_id', '')::uuid; v_date date := nullif(p->>'planned_for', '')::date;
   v_status text := case when p->>'status' = 'idea' then 'idea' else 'draft' end;
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   if v_date is null then raise exception 'Choose the day it should go out'; end if;
   if v_date < private.ist_date(now()) - 1 or v_date > private.ist_date(now()) + 180 then raise exception 'Plan up to six months ahead'; end if;
   if v_branch is not null then perform private.require_branch(v_branch); end if;
-  if v_role = 'manager' and v_branch is null then raise exception 'Managers plan posts for their own branch'; end if;
   if v_camp is not null and not exists (select 1 from public.campaigns where id = v_camp and org_id = v_org and status <> 'completed') then
     raise exception 'Campaign not found or already completed';
   end if;
@@ -161,9 +153,6 @@ begin
     select * into c from public.content_posts where id = v_id and org_id = v_org for update;
     if not found then raise exception 'Post not found'; end if;
     if c.status in ('published', 'skipped') then raise exception 'Published or skipped posts cannot be edited'; end if;
-    if v_role = 'manager' and (c.branch_id is null or not private.has_branch_access(c.branch_id) or c.status not in ('idea', 'draft')) then
-      raise exception 'Managers can edit their own branch''s drafts only';
-    end if;
   end if;
   insert into public.content_posts as cp (id, org_id, campaign_id, branch_id, channel, format, planned_for, title, caption, script, hashtags,
                                           asset_url, language, status, created_by)
@@ -183,14 +172,11 @@ end $$;
 
 create or replace function public.content_action(p_id uuid, p_action text, p_note text default null, p_url text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare v_org uuid := private.current_org_id(); v_role text := private.current_app_role(); c public.content_posts; v_new text;
+declare v_org uuid := private.current_org_id(); c public.content_posts; v_new text;
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   select * into c from public.content_posts where id = p_id and org_id = v_org for update;
   if not found then raise exception 'Post not found'; end if;
-  if v_role = 'manager' and (c.branch_id is null or not private.has_branch_access(c.branch_id) or p_action not in ('submit', 'publish')) then
-    raise exception 'permission denied: only the owner can do that';
-  end if;
   if p_action = 'submit' then
     if c.status not in ('idea', 'draft') then raise exception 'Only drafts can be sent for approval'; end if;
     if c.caption is null and c.script is null then raise exception 'Write the caption or the script first'; end if;
@@ -230,12 +216,10 @@ create or replace function public.record_content_results(p_id uuid, p_reach int,
 language plpgsql security definer set search_path = public as $$
 declare v_org uuid := private.current_org_id(); c public.content_posts;
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   select * into c from public.content_posts where id = p_id and org_id = v_org for update;
   if not found then raise exception 'Post not found'; end if;
   if c.status <> 'published' then raise exception 'Record results after the post is published'; end if;
-  if c.branch_id is not null then perform private.require_branch(c.branch_id);
-  elsif private.current_app_role() <> 'owner' then raise exception 'permission denied'; end if;
   if least(coalesce(p_reach, 0), coalesce(p_engagement, 0), coalesce(p_enquiries, 0)) < 0 then raise exception 'Numbers cannot be negative'; end if;
   update public.content_posts set reach = p_reach, engagement = p_engagement, enquiries = p_enquiries, updated_at = now() where id = c.id;
   return jsonb_build_object('id', c.id);
@@ -288,7 +272,7 @@ declare
   v_org uuid := private.current_org_id(); v_id uuid := nullif(p->>'id', '')::uuid; v_branch uuid := nullif(p->>'nearest_branch', '')::uuid;
   v_code text; c public.competitors; v_ig text := nullif(regexp_replace(coalesce(p->>'instagram', ''), '^@|^https://(www\.)?instagram\.com/|/$', '', 'g'), '');
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   if length(trim(coalesce(p->>'name', ''))) not between 2 and 120 then raise exception 'Enter the salon''s name'; end if;
   if v_branch is null then raise exception 'Choose the branch it competes with'; end if;
   perform private.require_branch(v_branch);
@@ -326,7 +310,7 @@ create or replace function public.add_competitor_observation(p jsonb) returns js
 language plpgsql security definer set search_path = public as $$
 declare v_org uuid := private.current_org_id(); c public.competitors; v_id uuid; v_on date := nullif(p->>'observed_on', '')::date;
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   select * into c from public.competitors where id = nullif(p->>'competitor_id', '')::uuid and org_id = v_org;
   if not found then raise exception 'Competitor not found'; end if;
   perform private.require_branch(c.nearest_branch);
@@ -362,7 +346,7 @@ create or replace function public.add_competitor_price(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_org uuid := private.current_org_id(); c public.competitors; v_id uuid; v_on date := nullif(p->>'observed_on', '')::date;
 begin
-  perform private.require_role('owner', 'manager');
+  perform private.require_role('owner');
   select * into c from public.competitors where id = nullif(p->>'competitor_id', '')::uuid and org_id = v_org;
   if not found then raise exception 'Competitor not found'; end if;
   perform private.require_branch(c.nearest_branch);
@@ -383,9 +367,8 @@ create or replace function public.price_comparison(p_branch uuid default null) r
 language plpgsql stable security definer set search_path = public as $$
 declare v_org uuid := private.current_org_id();
 begin
-  perform private.require_role('owner', 'manager');
-  if p_branch is not null then perform private.require_branch(p_branch);
-  elsif private.current_app_role() <> 'owner' then raise exception 'Choose your branch'; end if;
+  perform private.require_role('owner');
+  if p_branch is not null then perform private.require_branch(p_branch); end if;
   return coalesce((select jsonb_agg(x order by x->>'category', x->>'service') from (
     select jsonb_build_object('service_id', s.id, 'service', s.name, 'category', sc.name, 'our_price', s.base_price,
              'seen', count(*), 'min', min(lp.price), 'max', max(lp.price),
@@ -406,8 +389,8 @@ create or replace function public.marketing_overview() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v_org uuid := private.current_org_id(); v_today date := private.ist_date(now()); v_owner boolean;
 begin
-  perform private.require_role('owner', 'manager');
-  v_owner := private.current_app_role() = 'owner';
+  perform private.require_role('owner');
+  v_owner := true;
   return jsonb_build_object(
     'campaigns_waiting', (select count(*) from public.campaigns where org_id = v_org and status = 'awaiting_approval'
                             and (v_owner or (branch_id is not null and private.has_branch_access(branch_id)))),
@@ -441,17 +424,14 @@ select o.id, null, null, v.ch, v.fmt, (now() at time zone 'Asia/Kolkata')::date 
 -- ---------- Access ----------
 drop policy if exists campaign_read on public.campaigns;
 create policy campaign_read on public.campaigns for select to authenticated
-  using (org_id = private.current_org_id() and (private.current_app_role() in ('owner', 'accountant')
-         or (private.current_app_role() = 'manager' and (branch_id is null or private.has_branch_access(branch_id)))));
+  using (org_id = private.current_org_id() and private.current_app_role() in ('owner', 'accountant'));
 drop policy if exists competitor_read on public.competitors;
 create policy competitor_read on public.competitors for select to authenticated
-  using (org_id = private.current_org_id() and (private.current_app_role() = 'owner'
-         or (private.current_app_role() = 'manager' and private.has_branch_access(nearest_branch))));
+  using (org_id = private.current_org_id() and private.current_app_role() = 'owner');
 alter table public.content_posts enable row level security;
 alter table public.competitor_prices enable row level security;
 create policy content_read on public.content_posts for select to authenticated
-  using (org_id = private.current_org_id() and (private.current_app_role() = 'owner'
-         or (private.current_app_role() = 'manager' and (branch_id is null or private.has_branch_access(branch_id)))));
+  using (org_id = private.current_org_id() and private.current_app_role() = 'owner');
 create policy competitor_price_read on public.competitor_prices for select to authenticated
   using (exists (select 1 from public.competitors c where c.id = competitor_id));
 revoke all on public.content_posts, public.competitor_prices from anon, authenticated;

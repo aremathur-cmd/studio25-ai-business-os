@@ -29,7 +29,7 @@ const research = (c: Competitor, area: string) => [
 ];
 
 export default async function CompetitorsPage({ searchParams }: { searchParams: Promise<{ tab?: string; branch?: string; edit?: string; c?: string }> }) {
-  const ctx = await requireRole("owner", "manager");
+  const ctx = await requireRole("owner");
   const owner = ctx.role === "owner";
   const q = await searchParams;
   const tab = q.tab === "prices" ? "prices" : "watch";

@@ -205,12 +205,12 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Growth & Marketing",
     scope: "Campaign creation, content calendar, Meta, Google and website enquiries",
     pages: [
-      { href: "/owner/marketing", label: "Marketing", roles: ["owner", "manager"], status: "live", milestone: 6,
+      { href: "/owner/marketing", label: "Marketing", roles: ["owner"], status: "live", milestone: 6,
         summary: "Campaign plans and a content calendar with owner approval; results from attribution.",
         features: [
           "Campaigns: draft → owner approval → live → completed; any change goes back to draft",
           "Content calendar for Instagram, Facebook, Google Business, WhatsApp status, YouTube and website",
-          "Managers plan for their branch; the owner approves; publishing stays manual with the live link recorded",
+          "Owner-run: plan, approve and record each post; publishing stays manual with the live link recorded",
           "Spend, leads, customers and ROAS per campaign from Attribution",
         ] },
     ],
@@ -220,7 +220,7 @@ export const OPERATING_SYSTEMS: OperatingSystem[] = [
     name: "Market Intelligence",
     scope: "Competitor monitoring, public offers, local SEO and market opportunities",
     pages: [
-      { href: "/owner/competitors", label: "Competitors", roles: ["owner", "manager"], status: "live", milestone: 6,
+      { href: "/owner/competitors", label: "Competitors", roles: ["owner"], status: "live", milestone: 6,
         summary: "Nearby salons, their public offers and prices against ours, each with its source and date.",
         features: [
           "Watchlist per branch with research links (Google Maps, Instagram, Meta and Google ad libraries)",

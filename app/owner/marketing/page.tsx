@@ -47,7 +47,7 @@ const shiftMonth = (ym: string, n: number) => {
 export default async function MarketingPage({ searchParams }: {
   searchParams: Promise<{ tab?: string; month?: string; edit?: string; post?: string; show?: string; new?: string; date?: string }>;
 }) {
-  const ctx = await requireRole("owner", "manager");
+  const ctx = await requireRole("owner");
   const owner = ctx.role === "owner";
   const q = await searchParams;
   const tab = ["campaigns", "content"].includes(q.tab ?? "") ? q.tab! : "calendar";
@@ -99,7 +99,7 @@ export default async function MarketingPage({ searchParams }: {
     <AppShell ctx={ctx} title="Marketing" subtitle="OS 06 · Growth & Marketing · plan, approve, publish, measure">
       {o && (
         <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label={owner ? "Waiting for your approval" : "Waiting for the owner"} value={String(o.campaigns_waiting + o.posts_waiting)}
+          <StatCard label="Waiting for approval" value={String(o.campaigns_waiting + o.posts_waiting)}
             hint={`${o.campaigns_waiting} campaigns · ${o.posts_waiting} posts`} tone={o.campaigns_waiting + o.posts_waiting ? "gold" : "default"} />
           <StatCard label="Posts in the next 7 days" value={String(o.posts_next_7)} hint={o.posts_overdue ? `${o.posts_overdue} approved posts are overdue` : "Nothing overdue"} />
           <StatCard label="Published, last 30 days" value={String(o.published_30)} tone="emerald" />
@@ -184,7 +184,7 @@ export default async function MarketingPage({ searchParams }: {
           {showCampaignForm && (
             <section className="card mb-5 p-5">
               <h2 className="mb-1 font-semibold">{editCampaign ? `Edit ${editCampaign.code}` : "New campaign"}</h2>
-              <p className="mb-3 text-xs text-charcoal/50">Saved as a draft. {owner ? "" : "Send it to the owner when ready."} Any change sends it back to draft for approval. Nothing is published or spent from here.</p>
+              <p className="mb-3 text-xs text-charcoal/50">Saved as a draft. Any change sends it back to draft for approval. Nothing is published or spent from here.</p>
               {editCampaign?.review_note && <p className="mb-3 rounded-lg bg-rose-soft px-3 py-2 text-xs text-rose">Owner&apos;s note: {editCampaign.review_note}</p>}
               <ActionForm action={saveCampaignAction} className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 {editCampaign && <input type="hidden" name="id" value={editCampaign.id} />}

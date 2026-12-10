@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/context";
 import { createClient } from "@/lib/supabase/server";
 import { fail, type ActionState } from "@/lib/actions";
 
-/** Server actions for Marketing (campaigns, content calendar) and Competitors. Owner and manager; the database enforces who may do what. */
+/** Server actions for Marketing (campaigns, content calendar) and Competitors. Owner only. */
 
 const str = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -25,7 +25,7 @@ const POST_ACTIONS: Record<string, string> = {
 };
 
 export async function saveCampaignAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const p = fields(f, ["id", "name", "channel", "branch_id", "objective", "start_date", "end_date", "budget", "brief", "offer", "audience", "landing_url"]);
   const { data, error } = await (await createClient()).rpc("save_campaign", { p });
   if (error) return { error: fail(error).error };
@@ -34,7 +34,7 @@ export async function saveCampaignAction(_p: ActionState, f: FormData): Promise<
 }
 
 export async function campaignAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const action = str(f, "action") ?? "";
   const { error } = await (await createClient()).rpc("campaign_action", { p_id: str(f, "id"), p_action: action, p_note: str(f, "note") ?? null });
   if (error) return { error: fail(error).error };
@@ -43,7 +43,7 @@ export async function campaignAction(_p: ActionState, f: FormData): Promise<Acti
 }
 
 export async function saveContentAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const p = fields(f, ["id", "campaign_id", "branch_id", "channel", "format", "planned_for", "title", "caption", "script", "hashtags", "asset_url", "language", "status"]);
   const { error } = await (await createClient()).rpc("save_content", { p });
   if (error) return { error: fail(error).error };
@@ -52,7 +52,7 @@ export async function saveContentAction(_p: ActionState, f: FormData): Promise<A
 }
 
 export async function contentAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const action = str(f, "action") ?? "";
   const { error } = await (await createClient()).rpc("content_action", {
     p_id: str(f, "id"), p_action: action, p_note: str(f, "note") ?? null, p_url: str(f, "url") ?? null,
@@ -63,7 +63,7 @@ export async function contentAction(_p: ActionState, f: FormData): Promise<Actio
 }
 
 export async function contentResultsAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const n = (k: string) => (str(f, k) === undefined ? null : Number(str(f, k)));
   const vals = [n("reach"), n("engagement"), n("enquiries")];
   if (vals.some((x) => x !== null && (!Number.isInteger(x) || x < 0))) return { error: "Use whole numbers." };
@@ -76,7 +76,7 @@ export async function contentResultsAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function saveCompetitorAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const p = fields(f, ["id", "name", "nearest_branch", "distance_km", "price_tier", "rating", "review_count", "specialities", "website", "instagram", "maps_url", "notes"]);
   const { error } = await (await createClient()).rpc("save_competitor", { p: { ...p, active: f.get("inactive") === "on" ? false : true } });
   if (error) return { error: fail(error).error };
@@ -85,7 +85,7 @@ export async function saveCompetitorAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function addObservationAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const p = fields(f, ["competitor_id", "observed_on", "kind", "channel", "observation", "suggested_response", "source_url"]);
   const { error } = await (await createClient()).rpc("add_competitor_observation", { p });
   if (error) return { error: fail(error).error };
@@ -105,7 +105,7 @@ export async function observationResponseAction(_p: ActionState, f: FormData): P
 }
 
 export async function addPriceAction(_p: ActionState, f: FormData): Promise<ActionState> {
-  await requireRole("owner", "manager");
+  await requireRole("owner");
   const p = fields(f, ["competitor_id", "service_id", "their_service", "price", "observed_on", "source_url"]);
   const { error } = await (await createClient()).rpc("add_competitor_price", { p });
   if (error) return { error: fail(error).error };
