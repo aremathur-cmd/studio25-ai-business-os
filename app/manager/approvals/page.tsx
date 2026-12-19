@@ -11,9 +11,11 @@ export const dynamic = "force-dynamic";
 type Pending = {
   id: string;
   proposed_amount: number;
+  quantity: number;
+  list_amount: number | null;
   performed_at: string;
   visit_id: string | null;
-  services: { name: string } | null;
+  services: { name: string; unit_label: string | null } | null;
   customers: { full_name: string; phone: string } | null;
   employees: { first_name: string; last_name: string } | null;
 };
@@ -33,7 +35,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   const sb = await createClient();
   const { data } = await sb
     .from("service_entries")
-    .select("id, proposed_amount, performed_at, visit_id, services(name), customers(full_name, phone), employees(first_name, last_name)")
+    .select("id, proposed_amount, quantity, list_amount, performed_at, visit_id, services(name, unit_label), customers(full_name, phone), employees(first_name, last_name)")
     .eq("branch_id", branch.id)
     .eq("status", "pending")
     .order("performed_at");
@@ -44,7 +46,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       <BranchSwitcher branches={ctx.branches} current={branch} basePath="/manager/approvals" />
       <section className="card p-5">
         <p className="mb-4 text-xs text-charcoal/50">
-          Adjust the charge for any discount, then approve. A reason is required to reject. Approved services move to Billing.
+          Adjust the charge for any discount, then approve. Going below the menu price needs a reason. A reason is required to reject. Approved services move to Billing.
         </p>
         {pending.length === 0 ? (
           <p className="text-sm text-charcoal/60">Nothing waiting for approval.</p>
@@ -55,14 +57,16 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
                   <p>
                     <span className="font-medium">{p.services?.name}</span>
+                    {p.services?.unit_label && <span className="text-charcoal/60"> × {Number(p.quantity)} {p.services.unit_label}s</span>}
                     <span className="text-charcoal/50"> by {p.employees?.first_name} {p.employees?.last_name}</span>
                     {!p.visit_id && <span className="ml-2 rounded bg-black/5 px-1.5 text-[10px] text-charcoal/50">no visit</span>}
                   </p>
                   <p className="text-xs text-charcoal/50">
                     {p.customers?.full_name} · {formatDate(p.performed_at)}, {formatTime(p.performed_at)} · proposed {formatINR(p.proposed_amount)}
+                    {p.list_amount != null && <> · menu {formatINR(p.list_amount)}</>}
                   </p>
                 </div>
-                <ReviewEntryForm entryId={p.id} proposed={Number(p.proposed_amount)} />
+                <ReviewEntryForm entryId={p.id} proposed={Number(p.proposed_amount)} menu={p.list_amount == null ? null : Number(p.list_amount)} />
               </li>
             ))}
           </ul>

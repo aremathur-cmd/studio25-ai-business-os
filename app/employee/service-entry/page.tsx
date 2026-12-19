@@ -20,7 +20,7 @@ export default async function ServiceEntryPage() {
     ctx.employeeId
       ? sb.from("employees").select("designations(service_categories)").eq("id", ctx.employeeId).maybeSingle()
       : Promise.resolve({ data: null }),
-    sb.from("services").select("id, name, base_price, service_categories(code, name)").eq("active", true).order("name"),
+    sb.from("services").select("id, name, base_price, price_type, unit_label, service_categories(code, name)").eq("active", true).order("name"),
     branch
       ? sb.from("customer_visits").select("id, opened_at, customers(full_name, customer_code)").eq("branch_id", branch.id).eq("status", "open").order("opened_at", { ascending: false })
       : Promise.resolve({ data: [] }),
@@ -34,10 +34,12 @@ export default async function ServiceEntryPage() {
 
   const allowed = new Set(((employee as unknown as { designations: { service_categories: string[] } | null })?.designations?.service_categories) ?? []);
   const services: ServiceOption[] = ((servicesData ?? []) as unknown as {
-    id: string; name: string; base_price: number; service_categories: { code: string; name: string } | null;
+    id: string; name: string; base_price: number; price_type: "fixed" | "from" | "per_unit"; unit_label: string | null;
+    service_categories: { code: string; name: string } | null;
   }[])
     .filter((s) => allowed.size === 0 || allowed.has(s.service_categories?.code ?? ""))
-    .map((s) => ({ id: s.id, name: s.name, base_price: Number(s.base_price), category: s.service_categories?.name ?? "Other" }));
+    .map((s) => ({ id: s.id, name: s.name, base_price: Number(s.base_price), price_type: s.price_type, unit_label: s.unit_label,
+      category: s.service_categories?.name ?? "Other" }));
 
   const visits: VisitOption[] = ((visitData ?? []) as unknown as Visit[]).map((v) => ({
     id: v.id,

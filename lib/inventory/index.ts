@@ -36,9 +36,11 @@ export const completeServiceInput = z.object({
   variant: z.string().max(20).default("standard"),
   lines: z.array(line).max(40).optional(),
   clientKey: key,
+  quantity: z.coerce.number().int("Enter a whole number.").min(1).max(200).default(1),
 }).refine((v) => v.visitId || v.customerPhone, { message: "Choose the customer's visit." });
 
-export type CompleteServiceResult = { entry_id: string; consumption_id: string | null; material_cost: number; flagged: boolean; replay: boolean };
+export type CompleteServiceResult = { entry_id: string; consumption_id: string | null; material_cost: number; flagged: boolean; replay: boolean;
+  list_amount?: number; below_menu?: boolean };
 
 /** Logs a completed service and its actual material use in one transaction (no double deduction on resubmit). */
 export async function completeService(sb: SupabaseClient, raw: unknown): Promise<OpResult<CompleteServiceResult>> {
@@ -48,6 +50,7 @@ export async function completeService(sb: SupabaseClient, raw: unknown): Promise
     p_service: p.data.serviceId, p_amount: p.data.amount.toFixed(2), p_visit: p.data.visitId ?? null,
     p_customer_phone: p.data.customerPhone ?? null, p_performed_by: p.data.employeeId ?? null,
     p_variant: p.data.variant, p_lines: p.data.lines ?? null, p_client_key: p.data.clientKey ?? null,
+    p_quantity: p.data.quantity,
   });
 }
 

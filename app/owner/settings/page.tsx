@@ -8,7 +8,7 @@ import { formatINR } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 type Branch = { code: string; name: string; city: string | null; is_demo_location: boolean };
-type Service = { code: string; name: string; base_price: number; duration_min: number; service_categories: { name: string } | null };
+type Service = { code: string; name: string; base_price: number; price_type: string; unit_label: string | null; duration_min: number; service_categories: { name: string } | null };
 type Profile = { full_name: string; role: AppRole };
 
 const ROLES: AppRole[] = ["employee", "manager", "owner", "accountant"];
@@ -18,7 +18,7 @@ export default async function SettingsPage() {
   const sb = await createClient();
   const [b, s, p] = await Promise.all([
     sb.from("branches").select("code, name, city, is_demo_location").order("code"),
-    sb.from("services").select("code, name, base_price, duration_min, service_categories(name)").eq("active", true).order("name"),
+    sb.from("services").select("code, name, base_price, price_type, unit_label, duration_min, service_categories(name)").eq("active", true).order("name"),
     sb.from("profiles").select("full_name, role").order("role"),
   ]);
   const branches = (b.data ?? []) as Branch[];
@@ -64,7 +64,9 @@ export default async function SettingsPage() {
               <ul className="text-sm">
                 {list.map((x) => (
                   <li key={x.code} className="flex justify-between py-0.5">
-                    <span>{x.name}</span><span className="tabular-nums text-charcoal/60">{formatINR(x.base_price)}</span>
+                    <span>{x.name}</span><span className="tabular-nums text-charcoal/60">
+                      {x.price_type === "from" && "from "}{formatINR(x.base_price)}{x.price_type === "per_unit" && ` / ${x.unit_label}`}
+                    </span>
                   </li>
                 ))}
               </ul>

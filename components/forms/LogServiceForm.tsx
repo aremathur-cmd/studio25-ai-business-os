@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { logService, type LogServiceState } from "@/app/employee/service-entry/actions";
 
-export type ServiceOption = { id: string; name: string; base_price: number; category: string };
+export type ServiceOption = { id: string; name: string; base_price: number; price_type: "fixed" | "from" | "per_unit";
+  unit_label: string | null; category: string };
 export type VisitOption = { id: string; label: string };
 export type BomLine = { service_id: string; variant: string; product_id: string; quantity: number };
 export type ProductOption = { id: string; name: string; sku: string; unit: string; category: string };
@@ -31,6 +32,7 @@ export function LogServiceForm({ services, visits, bom, products }: {
   const [visitId, setVisitId] = useState(visits[0]?.id ?? "");
   const [serviceId, setServiceId] = useState("");
   const [variant, setVariant] = useState("standard");
+  const [quantity, setQuantity] = useState("1");
   const [clientKey, setClientKey] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -41,9 +43,15 @@ export function LogServiceForm({ services, visits, bom, products }: {
       setAmount("");
       setServiceId("");
       setVariant("standard");
+      setQuantity("1");
       setClientKey(newKey());
     }
   }, [state]);
+
+  const chosen = services.find((x) => x.id === serviceId);
+  const qty = chosen?.price_type === "per_unit" ? Math.max(1, Math.floor(Number(quantity) || 1)) : 1;
+  const menu = chosen ? chosen.base_price * qty : 0;
+  const below = chosen && amount !== "" && Number(amount) < menu;
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const variants = useMemo(
@@ -80,6 +88,7 @@ export function LogServiceForm({ services, visits, bom, products }: {
           onChange={(e) => {
             setServiceId(e.target.value);
             setVariant("standard");
+            setQuantity("1");
             const s = services.find((x) => x.id === e.target.value);
             if (s) setAmount(String(s.base_price));
           }}>
@@ -91,10 +100,31 @@ export function LogServiceForm({ services, visits, bom, products }: {
           ))}
         </select>
       </div>
+      {chosen?.price_type === "per_unit" && (
+        <div>
+          <label htmlFor="quantity" className="mb-1 block text-sm font-medium">Number of {chosen.unit_label}s</label>
+          <input id="quantity" name="quantity" type="number" min={1} max={200} step="1" required className="field"
+            value={quantity}
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              const n = Math.max(1, Math.floor(Number(e.target.value) || 1));
+              setAmount(String(chosen.base_price * n));
+            }} />
+        </div>
+      )}
+      {chosen?.price_type !== "per_unit" && <input type="hidden" name="quantity" value="1" />}
       <div>
         <label htmlFor="amount" className="mb-1 block text-sm font-medium">Proposed charge (₹)</label>
         <input id="amount" name="amount" type="number" min={0} step="1" required className="field"
-          value={amount} onChange={(e) => setAmount(e.target.value)} />
+          value={amount} onChange={(e) => setAmount(e.target.value)} aria-describedby="price-hint" />
+        {chosen && (
+          <p id="price-hint" className={`mt-1 text-xs ${below ? "text-rose" : "text-charcoal/50"}`}>
+            {chosen.price_type === "from" && `Base price ₹${chosen.base_price}. Raise it for length, texture or thickness.`}
+            {chosen.price_type === "per_unit" && `₹${chosen.base_price} per ${chosen.unit_label} × ${qty} = ₹${menu}.`}
+            {chosen.price_type === "fixed" && `Menu price ₹${chosen.base_price}.`}
+            {below && " Below the menu price: your manager will need a reason to approve it."}
+          </p>
+        )}
       </div>
 
       {serviceId && (variants.length > 0 ? (

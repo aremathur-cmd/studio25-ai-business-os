@@ -32,12 +32,14 @@ export async function logService(_prev: LogServiceState, formData: FormData): Pr
     variant: String(formData.get("variant") ?? "standard"),
     lines: hasLines ? lines : undefined,
     clientKey: String(formData.get("clientKey") ?? "") || undefined,
+    quantity: formData.get("quantity") ?? 1,
   });
   if (!result.ok) return { error: result.error };
   revalidatePath("/employee/service-entry");
   revalidatePath("/employee/dashboard");
   const r = result.data;
   if (r.replay) return { success: "Already submitted: nothing was deducted twice." };
+  const below = r.below_menu && r.list_amount != null ? ` This is below the menu price (${formatINR(r.list_amount)}), so your manager will need a reason to approve it.` : "";
   const cost = r.material_cost > 0 ? ` Products used: ${formatINR(r.material_cost)}.` : "";
-  return { success: `Service logged and sent to your manager for approval.${cost}${r.flagged ? " The product use differs from standard, so your manager will review it." : ""}` };
+  return { success: `Service logged and sent to your manager for approval.${below}${cost}${r.flagged ? " The product use differs from standard, so your manager will review it." : ""}` };
 }
